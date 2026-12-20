@@ -16,4 +16,10 @@ object JukeboxConfig {
 
     /** Longest title or artist accepted from a guest's add request. */
     const val MAX_TEXT_LENGTH = 200
+
+    /** Most search results returned per source. */
+    const val SEARCH_LIMIT = 30
+
+    /** Most songs one library page returns. */
+    const val LIBRARY_PAGE_SIZE = 50
 }

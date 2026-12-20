@@ -6,6 +6,7 @@ import com.wheelsofsteel.jukebox.Shared.Model.ErrorResponse
 import com.wheelsofsteel.jukebox.Shared.Model.JoinRequest
 import com.wheelsofsteel.jukebox.Shared.Model.JoinResponse
 import com.wheelsofsteel.jukebox.Shared.Model.JoinResult
+import com.wheelsofsteel.jukebox.Shared.Model.LibraryPage
 import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
 import com.wheelsofsteel.jukebox.Shared.Model.Ordering
 import com.wheelsofsteel.jukebox.Shared.Model.PlayTimeEstimate
@@ -53,6 +54,7 @@ class JukeboxServer(
     private val openAsset: (String) -> InputStream?,
     private val musicSources: MusicSourceRegistry = MusicSourceRegistry(),
     private val queue: QueueManager = QueueManager(),
+    private val library: BrowsableSource? = null,
     private val port: Int = JukeboxConfig.SERVER_PORT,
 ) {
     private var engine: io.ktor.server.engine.EmbeddedServer<*, *>? = null
@@ -60,7 +62,7 @@ class JukeboxServer(
     /** Starts listening on all interfaces without blocking. Throws if the port is taken. */
     fun start() {
         engine = embeddedServer(CIO, port = port, host = "0.0.0.0") {
-            jukeboxModule(sessionManager, musicSources, queue, openAsset)
+            jukeboxModule(sessionManager, musicSources, queue, library, openAsset)
         }.start(wait = false)
     }
 
@@ -76,6 +78,7 @@ fun Application.jukeboxModule(
     sessionManager: SessionManager,
     musicSources: MusicSourceRegistry = MusicSourceRegistry(),
     queue: QueueManager = QueueManager(),
+    library: BrowsableSource? = null,
     openAsset: (String) -> InputStream?,
 ) {
     val hub = GuestHub()
@@ -131,6 +134,14 @@ fun Application.jukeboxModule(
                 JoinResult.InvalidName -> call.respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_name"))
                 JoinResult.Full -> call.respond(HttpStatusCode.Conflict, ErrorResponse("full"))
             }
+        }
+
+        get("/api/library") {
+            val token = call.request.queryParameters["token"]
+            if (token == null || !sessionManager.isValidToken(token)) return@get call.respond(HttpStatusCode.Unauthorized, ErrorResponse("bad_token"))
+            val offset = call.request.queryParameters["offset"]?.toIntOrNull() ?: 0
+            val songs = library?.browse(offset, JukeboxConfig.LIBRARY_PAGE_SIZE).orEmpty()
+            call.respond(LibraryPage(songs, (offset + songs.size).takeIf { songs.size == JukeboxConfig.LIBRARY_PAGE_SIZE }))
         }
 
         get("/api/search") {

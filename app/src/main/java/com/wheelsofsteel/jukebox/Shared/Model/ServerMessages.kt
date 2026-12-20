@@ -25,3 +25,6 @@ import kotlinx.serialization.Serializable
 
 /** Body of `POST /api/vote`: [vote] is 1 (up), -1 (down) or 0 (remove my vote). */
 @Serializable data class VoteRequest(val token: String, val entryId: String, val vote: Int)
+
+/** Body of `GET /api/library`: one page of the tablet's songs; [next] is the offset for the next page, or null at the end. */
+@Serializable data class LibraryPage(val songs: List<Song>, val next: Int? = null)
