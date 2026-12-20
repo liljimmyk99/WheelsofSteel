@@ -1,0 +1,31 @@
+# Local web server
+
+**What it does:** while a session is active, the tablet runs a small web server on port 8080 (`JukeboxConfig.SERVER_PORT`). Guests' phones open it to get the guest web app, join, and receive live updates.
+
+## Who talks to whom
+```
+HostHomeViewModel --start()/end()--> SessionManager <--collect-- JukeboxApp
+                                                          |  session active? start/stop
+                                                          v
+                                          JukeboxForegroundService --owns--> JukeboxServer
+                                                                                |  uses
+                                                                    SessionManager, GuestHub
+Guest phone --HTTP/WebSocket--> JukeboxServer
+```
+- `JukeboxApp` watches `SessionManager.session`. A session starting launches `JukeboxForegroundService` (so the server survives screen lock); the session ending stops it.
+- `JukeboxServer` (`Shared/Service`) is Ktor CIO. Routes live in `jukeboxModule` so tests can mount them without a socket.
+- `GuestHub` keeps the open WebSockets and broadcasts to them.
+
+## Endpoints
+| Route | Purpose |
+| --- | --- |
+| `GET /` and `/<file>` | Guest web app from `app/src/main/assets/guest/` (404 for unknown files and any path containing `..`). |
+| `POST /api/join` | Body `{code, name}`. 200 `{token, name}`; errors `{error}`: 410 `no_session`, 404 `wrong_code`, 400 `invalid_name`, 409 `full`. |
+| `GET /ws?token=` | WebSocket for joined guests. Pushes `{"type":"session","guests":N}` on every change and `{"type":"ended"}` (then closes) when the session ends. A bad token is closed with a policy-violation code. |
+
+The 50-guest cap is enforced at join time (`SessionManager`); a socket needs a valid token, so sockets can never exceed it. Pushes are sent straight from the change, well inside the 2 s target.
+
+## Things to know
+- If port 8080 is taken the service logs the error and stops; the host screen does not yet show this.
+- The foreground notification uses a system icon as a placeholder; `POST_NOTIFICATIONS` is requested at launch, the server runs even if it is refused.
+- The session lives in memory only; if Android kills the app the session is gone (`START_NOT_STICKY`).

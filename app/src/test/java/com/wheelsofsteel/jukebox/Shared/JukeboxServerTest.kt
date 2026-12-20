@@ -1,0 +1,115 @@
+package com.wheelsofsteel.jukebox.Shared
+
+import com.wheelsofsteel.jukebox.Shared.Model.ErrorResponse
+import com.wheelsofsteel.jukebox.Shared.Model.JoinRequest
+import com.wheelsofsteel.jukebox.Shared.Model.JoinResponse
+import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
+import com.wheelsofsteel.jukebox.Shared.Service.SessionManager
+import com.wheelsofsteel.jukebox.Shared.Service.jukeboxModule
+import io.ktor.client.HttpClient
+import io.ktor.client.call.body
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.websocket.WebSockets
+import io.ktor.client.plugins.websocket.webSocket
+import io.ktor.client.request.get
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.testing.ApplicationTestBuilder
+import io.ktor.server.testing.testApplication
+import io.ktor.websocket.Frame
+import io.ktor.websocket.readText
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class JukeboxServerTest {
+    private val manager = SessionManager(newCode = { "AB3K" })
+    private val assets = mapOf("guest/index.html" to "<html>hi</html>", "guest/app.css" to "body{}")
+
+    private fun server(block: suspend ApplicationTestBuilder.(HttpClient) -> Unit) = runBlocking {
+        testApplication {
+            application { jukeboxModule(manager) { path -> assets[path]?.byteInputStream() } }
+            val client = createClient {
+                install(ContentNegotiation) { json() }
+                install(WebSockets)
+            }
+            block(client)
+        }
+    }
+
+    private suspend fun HttpClient.join(code: String, name: String) =
+        post("/api/join") { contentType(ContentType.Application.Json); setBody(JoinRequest(code, name)) }
+
+    @Test fun servesIndexAndAssetsWithContentType() = server { client ->
+        assertEquals("<html>hi</html>", client.get("/").bodyAsText())
+        assertTrue(client.get("/app.css").contentType()?.match(ContentType.Text.CSS) == true)
+        assertEquals(HttpStatusCode.NotFound, client.get("/missing.js").status)
+        assertEquals(HttpStatusCode.NotFound, client.get("/..%2Fsecret").status)
+    }
+
+    @Test fun joinReturnsTokenOrTypedError() = server { client ->
+        assertEquals(HttpStatusCode.Gone, client.join("AB3K", "Dev").status)
+        manager.start()
+        assertEquals(HttpStatusCode.NotFound, client.join("ZZZZ", "Dev").status)
+        assertEquals(HttpStatusCode.BadRequest, client.join("AB3K", " ").status)
+        val ok = client.join("ab3k", "Dev")
+        assertEquals(HttpStatusCode.OK, ok.status)
+        assertTrue(ok.body<JoinResponse>().token.isNotEmpty())
+        assertEquals("invalid_name", client.join("AB3K", "").body<ErrorResponse>().error)
+    }
+
+    @Test fun joinRejectsGuestsOverTheCap() = server { client ->
+        manager.start()
+        repeat(JukeboxConfig.MAX_GUESTS) { assertEquals(HttpStatusCode.OK, client.join("AB3K", "g$it").status) }
+        assertEquals(HttpStatusCode.Conflict, client.join("AB3K", "extra").status)
+    }
+
+    @Test fun websocketRejectsBadToken() = server { client ->
+        manager.start()
+        client.webSocket("/ws?token=nope") {
+            val reason = withTimeout(5000) { closeReason.await() }
+            assertEquals(io.ktor.websocket.CloseReason.Codes.VIOLATED_POLICY.code, reason?.code)
+        }
+    }
+
+    @Test fun websocketPushesJoinsAndSessionEnd() = server { client ->
+        manager.start()
+        val token = client.join("AB3K", "Dev").body<JoinResponse>().token
+        client.webSocket("/ws?token=$token") {
+            assertEquals("""{"type":"session","guests":1}""", (incoming.receive() as Frame.Text).readText())
+            client.join("AB3K", "Sam")
+            assertEquals("""{"type":"session","guests":2}""", withTimeout(2000) { (incoming.receive() as Frame.Text).readText() })
+            manager.end()
+            assertEquals("""{"type":"ended"}""", withTimeout(2000) { (incoming.receive() as Frame.Text).readText() })
+        }
+    }
+
+    @Test fun fiftyGuestsAllReceiveABroadcast() = server { client ->
+        manager.start()
+        val tokens = (1..JukeboxConfig.MAX_GUESTS - 1).map { client.join("AB3K", "g$it").body<JoinResponse>().token }
+        val received = java.util.concurrent.atomic.AtomicInteger()
+        val jobs = tokens.map { token ->
+            kotlinx.coroutines.GlobalScope.let { scope ->
+                scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+                    client.webSocket("/ws?token=$token") {
+                        incoming.receive() // initial state
+                        withTimeout(5000) { incoming.receive() }
+                        received.incrementAndGet()
+                    }
+                }
+            }
+        }
+        kotlinx.coroutines.delay(1000)
+        client.join("AB3K", "the fiftieth")
+        jobs.forEach { it.join() }
+        assertEquals(tokens.size, received.get())
+    }
+}

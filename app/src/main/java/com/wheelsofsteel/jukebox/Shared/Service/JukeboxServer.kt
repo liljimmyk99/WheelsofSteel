@@ -1,0 +1,119 @@
+package com.wheelsofsteel.jukebox.Shared.Service
+
+import com.wheelsofsteel.jukebox.Shared.Model.ErrorResponse
+import com.wheelsofsteel.jukebox.Shared.Model.JoinRequest
+import com.wheelsofsteel.jukebox.Shared.Model.JoinResponse
+import com.wheelsofsteel.jukebox.Shared.Model.JoinResult
+import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
+import com.wheelsofsteel.jukebox.Shared.Model.SessionUpdate
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.defaultForFilePath
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.cio.CIO
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.request.receive
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondBytes
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.server.routing.routing
+import io.ktor.server.websocket.WebSockets
+import io.ktor.server.websocket.pingPeriod
+import io.ktor.server.websocket.timeout
+import io.ktor.server.websocket.webSocket
+import io.ktor.websocket.CloseReason
+import io.ktor.websocket.Frame
+import io.ktor.websocket.close
+import io.ktor.websocket.send
+import java.io.InputStream
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+/**
+ * The tablet's embedded web server (Ktor CIO): serves the guest web app from assets, accepts joins
+ * (`POST /api/join`) and pushes session changes over `GET /ws`. Created and stopped by
+ * [JukeboxForegroundService]. [openAsset] returns a file from the bundled guest site, or null.
+ */
+class JukeboxServer(
+    private val sessionManager: SessionManager,
+    private val openAsset: (String) -> InputStream?,
+    private val port: Int = JukeboxConfig.SERVER_PORT,
+) {
+    private var engine: io.ktor.server.engine.EmbeddedServer<*, *>? = null
+
+    /** Starts listening on all interfaces without blocking. Throws if the port is taken. */
+    fun start() {
+        engine = embeddedServer(CIO, port = port, host = "0.0.0.0") {
+            jukeboxModule(sessionManager, openAsset)
+        }.start(wait = false)
+    }
+
+    /** Stops the server and drops open connections. */
+    fun stop() {
+        engine?.stop(gracePeriodMillis = 0, timeoutMillis = 500)
+        engine = null
+    }
+}
+
+/** Routes and plugins of the server; separate from [JukeboxServer] so tests can mount it in `testApplication`. */
+fun Application.jukeboxModule(sessionManager: SessionManager, openAsset: (String) -> InputStream?) {
+    val hub = GuestHub()
+    install(ContentNegotiation) { json() }
+    install(WebSockets) {
+        pingPeriod = 15.seconds
+        timeout = 15.seconds
+    }
+
+    // Push every session change (a guest joined, session ended) to all connected guests.
+    launch {
+        sessionManager.session.collect { session ->
+            if (session == null) {
+                hub.broadcast(Json.encodeToString(SessionUpdate("ended")))
+                hub.closeAll()
+            } else {
+                hub.broadcast(Json.encodeToString(SessionUpdate("session", session.guests.size)))
+            }
+        }
+    }
+
+    routing {
+        post("/api/join") {
+            val request = call.receive<JoinRequest>()
+            when (val result = sessionManager.join(request.code, request.name)) {
+                is JoinResult.Joined -> call.respond(JoinResponse(result.guest.token, result.guest.name))
+                JoinResult.NoSession -> call.respond(HttpStatusCode.Gone, ErrorResponse("no_session"))
+                JoinResult.WrongCode -> call.respond(HttpStatusCode.NotFound, ErrorResponse("wrong_code"))
+                JoinResult.InvalidName -> call.respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_name"))
+                JoinResult.Full -> call.respond(HttpStatusCode.Conflict, ErrorResponse("full"))
+            }
+        }
+
+        webSocket("/ws") {
+            val token = call.request.queryParameters["token"]
+            if (token == null || !sessionManager.isValidToken(token)) {
+                close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "invalid token"))
+                return@webSocket
+            }
+            hub.add(this)
+            try {
+                sessionManager.session.value?.let { send(Frame.Text(Json.encodeToString(SessionUpdate("session", it.guests.size)))) }
+                for (ignored in incoming) Unit // M1 guests only listen; keep the socket open until it closes
+            } finally {
+                hub.remove(this)
+            }
+        }
+
+        get("/{path...}") {
+            val path = call.parameters.getAll("path").orEmpty().joinToString("/").ifEmpty { "index.html" }
+            val bytes = if (".." in path) null else openAsset("guest/$path")?.use { it.readBytes() }
+            if (bytes == null) call.respond(HttpStatusCode.NotFound) else call.respondBytes(bytes, ContentType.defaultForFilePath(path))
+        }
+    }
+}
