@@ -25,6 +25,8 @@ class ModelTest {
     @Test fun joinUrlContainsIpPortAndCode() =
         assertEquals("http://192.168.1.20:8080/?code=AB3K", JoinUrl.build("192.168.1.20", "AB3K"))
 
+    @Test fun joinAddressIsIpAndPort() = assertEquals("192.168.1.20:8080", JoinUrl.address("192.168.1.20"))
+
     @Test fun qrMatrixIsSquareAndNonEmpty() {
         val m = QrMatrix.encode("http://192.168.1.20:8080/?code=AB3K")
         assertTrue(m.size >= 21)
