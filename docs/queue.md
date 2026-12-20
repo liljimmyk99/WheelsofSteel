@@ -12,4 +12,14 @@ Guest page --POST /api/queue--> JukeboxServer --add()--> QueueManager (StateFlow
 - `QueueManager.add` validates the song (guests send the song data, so it is not trusted), rejects duplicates (same `Song.id`) and caps the queue at `JukeboxConfig.MAX_QUEUE_SIZE` (200, a guess). The queue is cleared when the session ends.
 - `PlayTimeEstimate.startsInMs`: sum of the durations of the songs ahead. Nothing plays in this milestone, so there is no "rest of the current song" term yet; playback (M3) adds it. The server sends it per row (`startsInMs`) so the guest page does no maths.
 - Every change pushes the whole queue (simple, well inside the 2 s target at party size), and a guest gets the current queue when its socket connects.
+- Pushes are built per guest (`GuestHub.broadcastPerGuest`) because each guest also gets their own vote (`myVote`). Tokens are never in the payload.
 - `JukeboxApp` owns the `QueueManager` so the host screen can share it later.
+
+## Voting and order
+- `QueueState` (`Shared/Model/Ordering.kt`) = base order of entries + votes (entry id -> guest token -> +1/-1) + `OrderMode`. `Ordering.order` is the one place the play order is decided; it is pure and unit-tested (`OrderingTest`).
+- **First come** (default): the base order. **By votes**: net score high to low, ties by time added.
+- One vote per guest per song; `QueueManager.vote` replaces the old vote, `0` removes it. Removing a song drops its votes.
+- **Host drag** (`QueueManager.move`): the order shown becomes the base order and the mode flips back to first come, so the next vote does not undo the drag. (This is our reading of "drag at any time"; the host can switch by-votes on again, which re-sorts.)
+
+## Host screen (`HostQueue/`)
+`HostQueueViewModel` (state from `QueueManager.state`) -> `HostQueueView` -> `QueueRowView`. It sits under the guest count on the host home screen. Rows reorder by dragging the handle or with the up/down buttons (the buttons exist because dragging alone fails WCAG 2.5.7). The switch turns by-votes ordering on and off.

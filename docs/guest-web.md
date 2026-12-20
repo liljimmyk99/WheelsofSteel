@@ -21,3 +21,4 @@ Files live in `app/src/main/assets/guest/` and are served by `JukeboxServer` (se
 - The joined view has a search box (results 250 ms after the last key; a slow older response is ignored), each result with an **Add** button, and the live queue below.
 - Each queue row shows title, artist, length and who added it. The label button on each row cycles between position ("3rd in line") and estimate ("Plays in about 8 min"); the first row always says "Up next".
 - The queue arrives as `{type:"queue"}` pushes; guests never poll. See queue.md.
+- Each row has up and down arrows (`aria-pressed` shows your vote) and the net score. Tapping your current vote again removes it (`voteAfterTap` in `queue.js`). The queue push carries each guest's own vote, so a refresh keeps it.

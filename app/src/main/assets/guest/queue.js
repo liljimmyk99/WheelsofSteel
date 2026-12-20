@@ -38,3 +38,6 @@ export function addErrorMessage(error) {
     default: return "Couldn't add the song. Check your connection and try again.";
   }
 }
+
+/** The vote to send when a guest taps up (1) or down (-1): tapping your current vote again takes it back (0). */
+export const voteAfterTap = (myVote, tapped) => (myVote === tapped ? 0 : tapped);

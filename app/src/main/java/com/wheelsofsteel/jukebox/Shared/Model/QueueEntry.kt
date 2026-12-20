@@ -16,8 +16,11 @@ data class QueueEntry(
     @Transient val addedByToken: String = "",
 )
 
-/** What a guest sees per queue row: the entry plus when it is expected to start, [startsInMs] from now. */
-@Serializable data class QueueItem(val entry: QueueEntry, val startsInMs: Long)
+/**
+ * What a guest sees per queue row: the entry, when it is expected to start ([startsInMs] from now),
+ * its net [score], and this guest's own vote ([myVote] is -1, 0 or 1).
+ */
+@Serializable data class QueueItem(val entry: QueueEntry, val startsInMs: Long, val score: Int = 0, val myVote: Int = 0)
 
 /** Outcome of adding a song. */
 sealed interface AddResult {

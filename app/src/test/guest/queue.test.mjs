@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ordinal, formatWait, nextMode, timeLabel, formatDuration, addErrorMessage } from "../../main/assets/guest/queue.js";
+import { ordinal, formatWait, nextMode, timeLabel, formatDuration, addErrorMessage, voteAfterTap } from "../../main/assets/guest/queue.js";
 
 test("ordinal handles teens and endings", () => {
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal), ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"]);
@@ -26,4 +26,11 @@ test("formatDuration and error messages", () => {
   assert.equal(formatDuration(185000), "3:05");
   assert.match(addErrorMessage("duplicate"), /already/);
   assert.match(addErrorMessage(undefined), /Couldn't add/);
+});
+
+test("tapping the same arrow again removes the vote, the other arrow switches it", () => {
+  assert.equal(voteAfterTap(0, 1), 1);
+  assert.equal(voteAfterTap(1, 1), 0);
+  assert.equal(voteAfterTap(1, -1), -1);
+  assert.equal(voteAfterTap(-1, -1), 0);
 });
