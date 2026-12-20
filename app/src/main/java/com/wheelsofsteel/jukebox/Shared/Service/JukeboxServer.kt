@@ -5,6 +5,7 @@ import com.wheelsofsteel.jukebox.Shared.Model.JoinRequest
 import com.wheelsofsteel.jukebox.Shared.Model.JoinResponse
 import com.wheelsofsteel.jukebox.Shared.Model.JoinResult
 import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
+import com.wheelsofsteel.jukebox.Shared.Model.SearchResponse
 import com.wheelsofsteel.jukebox.Shared.Model.SessionUpdate
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
@@ -38,12 +39,13 @@ import kotlinx.serialization.json.Json
 
 /**
  * The tablet's embedded web server (Ktor CIO): serves the guest web app from assets, accepts joins
- * (`POST /api/join`) and pushes session changes over `GET /ws`. Created and stopped by
+ * (`POST /api/join`), searches the music sources (`GET /api/search`) and pushes session changes over `GET /ws`. Created and stopped by
  * [JukeboxForegroundService]. [openAsset] returns a file from the bundled guest site, or null.
  */
 class JukeboxServer(
     private val sessionManager: SessionManager,
     private val openAsset: (String) -> InputStream?,
+    private val musicSources: MusicSourceRegistry = MusicSourceRegistry(),
     private val port: Int = JukeboxConfig.SERVER_PORT,
 ) {
     private var engine: io.ktor.server.engine.EmbeddedServer<*, *>? = null
@@ -51,7 +53,7 @@ class JukeboxServer(
     /** Starts listening on all interfaces without blocking. Throws if the port is taken. */
     fun start() {
         engine = embeddedServer(CIO, port = port, host = "0.0.0.0") {
-            jukeboxModule(sessionManager, openAsset)
+            jukeboxModule(sessionManager, musicSources, openAsset)
         }.start(wait = false)
     }
 
@@ -63,7 +65,11 @@ class JukeboxServer(
 }
 
 /** Routes and plugins of the server; separate from [JukeboxServer] so tests can mount it in `testApplication`. */
-fun Application.jukeboxModule(sessionManager: SessionManager, openAsset: (String) -> InputStream?) {
+fun Application.jukeboxModule(
+    sessionManager: SessionManager,
+    musicSources: MusicSourceRegistry = MusicSourceRegistry(),
+    openAsset: (String) -> InputStream?,
+) {
     val hub = GuestHub()
     install(ContentNegotiation) { json() }
     install(WebSockets) {
@@ -93,6 +99,13 @@ fun Application.jukeboxModule(sessionManager: SessionManager, openAsset: (String
                 JoinResult.InvalidName -> call.respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_name"))
                 JoinResult.Full -> call.respond(HttpStatusCode.Conflict, ErrorResponse("full"))
             }
+        }
+
+        get("/api/search") {
+            val token = call.request.queryParameters["token"]
+            if (token == null || !sessionManager.isValidToken(token)) return@get call.respond(HttpStatusCode.Unauthorized, ErrorResponse("bad_token"))
+            val result = musicSources.search(call.request.queryParameters["q"].orEmpty())
+            call.respond(SearchResponse(result.songs, result.failed))
         }
 
         webSocket("/ws") {
