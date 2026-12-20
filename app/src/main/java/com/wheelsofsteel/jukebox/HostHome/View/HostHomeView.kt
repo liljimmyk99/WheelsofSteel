@@ -1,21 +1,81 @@
 package com.wheelsofsteel.jukebox.HostHome.View
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.wheelsofsteel.jukebox.HostHome.Model.HostHomeState
+import com.wheelsofsteel.jukebox.HostHome.View.components.QrCodeView
+import com.wheelsofsteel.jukebox.HostHome.View.components.RoomCodeView
+import com.wheelsofsteel.jukebox.HostHome.ViewModel.HostHomeViewModel
 import com.wheelsofsteel.jukebox.R
+import com.wheelsofsteel.jukebox.Shared.View.JukeboxTheme
 
-/** Host landing screen. Placeholder until "Start jukebox" arrives with sessions (issue #3). */
+/** Host landing screen: wires [HostHomeViewModel] state into the stateless [HostHomeContent]. */
 @Composable
-fun HostHomeView() {
-    MaterialTheme {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.host_home_title), style = MaterialTheme.typography.displayMedium)
+fun HostHomeView(viewModel: HostHomeViewModel) {
+    val state = viewModel.state.collectAsStateWithLifecycle().value
+    KeepScreenOn(state.isHosting)
+    JukeboxTheme {
+        HostHomeContent(state, onStart = viewModel::startJukebox, onEnd = viewModel::endSession)
+    }
+}
+
+/** Stateless layout: state goes down, button taps go up. */
+@Composable
+fun HostHomeContent(state: HostHomeState, onStart: () -> Unit, onEnd: () -> Unit) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+        ) {
+            if (state.roomCode == null) {
+                Text(stringResource(R.string.host_home_title), style = MaterialTheme.typography.displayLarge)
+                Button(onClick = onStart, Modifier.heightIn(min = 64.dp)) {
+                    Text(stringResource(R.string.start_jukebox), style = MaterialTheme.typography.titleLarge)
+                }
+            } else {
+                RoomCodeView(state.roomCode)
+                state.joinUrl?.let {
+                    QrCodeView(it, stringResource(R.string.qr_description, state.roomCode))
+                } ?: Text(stringResource(R.string.no_network), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    pluralStringResource(R.plurals.guest_count, state.guestCount, state.guestCount),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                OutlinedButton(onClick = onEnd, Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.end_session))
+                }
+            }
         }
+    }
+}
+
+/** Keeps the tablet awake while hosting (YouTube needs the screen on; spec: hard rules). */
+@Composable
+private fun KeepScreenOn(enabled: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(enabled) {
+        view.keepScreenOn = enabled
+        onDispose { view.keepScreenOn = false }
     }
 }

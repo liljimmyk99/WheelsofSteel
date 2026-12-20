@@ -1,14 +1,28 @@
 package com.wheelsofsteel.jukebox
 
 import android.os.Bundle
+import android.graphics.Color
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.wheelsofsteel.jukebox.HostHome.View.HostHomeView
+import com.wheelsofsteel.jukebox.HostHome.ViewModel.HostHomeViewModel
 
 /** Single activity of the host app; it only hosts the Compose screens. */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { HostHomeView() }
+        // The app background is light, so system bar icons must be dark.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
+        val app = application as JukeboxApp
+        setContent {
+            val hostHomeViewModel = viewModel { HostHomeViewModel(app.sessionManager, app.networkAddressProvider) }
+            HostHomeView(hostHomeViewModel)
+        }
     }
 }
