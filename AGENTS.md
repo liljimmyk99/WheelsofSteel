@@ -84,6 +84,7 @@ Needs a JDK 17+ (`JAVA_HOME`; Android Studio's bundled JBR works) and `local.pro
 ./gradlew assembleDebug      # build
 ./gradlew test               # unit tests
 ./gradlew lint               # lint
+node --test app/src/test/guest/*.test.mjs   # guest web app tests (Node 22+)
 ```
 
 ## Milestones
