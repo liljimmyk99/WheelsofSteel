@@ -78,7 +78,7 @@ These apply to every agent in every harness (Claude, Copilot, Cursor, or any oth
 
 ## Commands
 
-Fill in once the Android project exists:
+Needs a JDK 17+ (`JAVA_HOME`; Android Studio's bundled JBR works) and `local.properties` with `sdk.dir`:
 
 ```bash
 ./gradlew assembleDebug      # build
