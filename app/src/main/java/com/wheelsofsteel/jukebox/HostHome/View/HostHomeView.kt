@@ -21,8 +21,12 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wheelsofsteel.jukebox.HostHome.Model.HostHomeState
+import com.wheelsofsteel.jukebox.HostHome.View.components.JoinAddressView
+import com.wheelsofsteel.jukebox.HostHome.View.components.NetworkGuidanceCard
 import com.wheelsofsteel.jukebox.HostHome.View.components.QrCodeView
 import com.wheelsofsteel.jukebox.HostHome.View.components.RoomCodeView
 import com.wheelsofsteel.jukebox.HostHome.ViewModel.HostHomeViewModel
@@ -34,6 +38,8 @@ import com.wheelsofsteel.jukebox.Shared.View.JukeboxTheme
 fun HostHomeView(viewModel: HostHomeViewModel) {
     val state = viewModel.state.collectAsStateWithLifecycle().value
     KeepScreenOn(state.isHosting)
+    // Back from system settings (e.g. after turning on the hotspot): pick up the new address.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (state.needsNetwork) viewModel.refreshNetwork() }
     JukeboxTheme {
         HostHomeContent(state, onStart = viewModel::startJukebox, onEnd = viewModel::endSession)
     }
@@ -55,9 +61,12 @@ fun HostHomeContent(state: HostHomeState, onStart: () -> Unit, onEnd: () -> Unit
                 }
             } else {
                 RoomCodeView(state.roomCode)
-                state.joinUrl?.let {
-                    QrCodeView(it, stringResource(R.string.qr_description, state.roomCode))
-                } ?: Text(stringResource(R.string.no_network), style = MaterialTheme.typography.bodyLarge)
+                if (state.joinUrl != null && state.joinAddress != null) {
+                    QrCodeView(state.joinUrl, stringResource(R.string.qr_description, state.roomCode))
+                    JoinAddressView(state.joinAddress)
+                } else {
+                    NetworkGuidanceCard()
+                }
                 Text(
                     pluralStringResource(R.plurals.guest_count, state.guestCount, state.guestCount),
                     style = MaterialTheme.typography.titleMedium,

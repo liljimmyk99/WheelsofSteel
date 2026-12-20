@@ -25,7 +25,7 @@ class MainActivity : ComponentActivity() {
             .launch(android.Manifest.permission.POST_NOTIFICATIONS)
         val app = application as JukeboxApp
         setContent {
-            val hostHomeViewModel = viewModel { HostHomeViewModel(app.sessionManager, app.networkAddressProvider) }
+            val hostHomeViewModel = viewModel { HostHomeViewModel(app.sessionManager, app.networkAddressProvider::currentIpv4) }
             HostHomeView(hostHomeViewModel)
         }
     }
