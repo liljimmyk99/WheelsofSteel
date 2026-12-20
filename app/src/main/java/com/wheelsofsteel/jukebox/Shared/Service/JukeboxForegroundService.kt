@@ -24,7 +24,12 @@ class JukeboxForegroundService : Service() {
         startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         if (server == null) {
             val app = application as JukeboxApp
-            server = JukeboxServer(app.sessionManager, openAsset = { runCatching { assets.open(it) }.getOrNull() })
+            server = JukeboxServer(
+                app.sessionManager,
+                openAsset = { runCatching { assets.open(it) }.getOrNull() },
+                musicSources = app.musicSources,
+                queue = app.queueManager,
+            )
             // A taken port is the likely failure; log and stop rather than crash the host app.
             runCatching { server?.start() }.onFailure {
                 Log.e(TAG, "Could not start the web server", it)

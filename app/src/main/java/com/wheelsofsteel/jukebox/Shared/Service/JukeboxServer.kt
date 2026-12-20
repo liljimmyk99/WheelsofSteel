@@ -1,10 +1,14 @@
 package com.wheelsofsteel.jukebox.Shared.Service
 
+import com.wheelsofsteel.jukebox.Shared.Model.AddResult
+import com.wheelsofsteel.jukebox.Shared.Model.AddSongRequest
 import com.wheelsofsteel.jukebox.Shared.Model.ErrorResponse
 import com.wheelsofsteel.jukebox.Shared.Model.JoinRequest
 import com.wheelsofsteel.jukebox.Shared.Model.JoinResponse
 import com.wheelsofsteel.jukebox.Shared.Model.JoinResult
 import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
+import com.wheelsofsteel.jukebox.Shared.Model.PlayTimeEstimate
+import com.wheelsofsteel.jukebox.Shared.Model.QueueUpdate
 import com.wheelsofsteel.jukebox.Shared.Model.SearchResponse
 import com.wheelsofsteel.jukebox.Shared.Model.SessionUpdate
 import io.ktor.http.ContentType
@@ -46,6 +50,7 @@ class JukeboxServer(
     private val sessionManager: SessionManager,
     private val openAsset: (String) -> InputStream?,
     private val musicSources: MusicSourceRegistry = MusicSourceRegistry(),
+    private val queue: QueueManager = QueueManager(),
     private val port: Int = JukeboxConfig.SERVER_PORT,
 ) {
     private var engine: io.ktor.server.engine.EmbeddedServer<*, *>? = null
@@ -53,7 +58,7 @@ class JukeboxServer(
     /** Starts listening on all interfaces without blocking. Throws if the port is taken. */
     fun start() {
         engine = embeddedServer(CIO, port = port, host = "0.0.0.0") {
-            jukeboxModule(sessionManager, musicSources, openAsset)
+            jukeboxModule(sessionManager, musicSources, queue, openAsset)
         }.start(wait = false)
     }
 
@@ -68,6 +73,7 @@ class JukeboxServer(
 fun Application.jukeboxModule(
     sessionManager: SessionManager,
     musicSources: MusicSourceRegistry = MusicSourceRegistry(),
+    queue: QueueManager = QueueManager(),
     openAsset: (String) -> InputStream?,
 ) {
     val hub = GuestHub()
@@ -81,6 +87,7 @@ fun Application.jukeboxModule(
     launch {
         sessionManager.session.collect { session ->
             if (session == null) {
+                queue.clear()
                 hub.broadcast(Json.encodeToString(SessionUpdate("ended")))
                 hub.closeAll()
             } else {
@@ -89,7 +96,23 @@ fun Application.jukeboxModule(
         }
     }
 
+    // Push the whole queue on every change; at party scale (<= 200 rows) this is simplest and well inside 2 s.
+    launch { queue.entries.collect { hub.broadcast(queueJson(it)) } }
+
     routing {
+        post("/api/queue") {
+            val request = call.receive<AddSongRequest>()
+            val guest = sessionManager.guestFor(request.token)
+                ?: return@post call.respond(HttpStatusCode.Unauthorized, ErrorResponse("bad_token"))
+            when (queue.add(request.song, guest.token, guest.name)) {
+                is AddResult.Added -> call.respond(HttpStatusCode.Created) // guests see it via the queue push
+                AddResult.Invalid -> call.respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_song"))
+                AddResult.Duplicate -> call.respond(HttpStatusCode.Conflict, ErrorResponse("duplicate"))
+                AddResult.QueueFull -> call.respond(HttpStatusCode.Conflict, ErrorResponse("queue_full"))
+            }
+        }
+
+
         post("/api/join") {
             val request = call.receive<JoinRequest>()
             when (val result = sessionManager.join(request.code, request.name)) {
@@ -117,6 +140,7 @@ fun Application.jukeboxModule(
             hub.add(this)
             try {
                 sessionManager.session.value?.let { send(Frame.Text(Json.encodeToString(SessionUpdate("session", it.guests.size)))) }
+                send(Frame.Text(queueJson(queue.entries.value)))
                 for (ignored in incoming) Unit // M1 guests only listen; keep the socket open until it closes
             } finally {
                 hub.remove(this)
@@ -130,3 +154,6 @@ fun Application.jukeboxModule(
         }
     }
 }
+
+private fun queueJson(entries: List<com.wheelsofsteel.jukebox.Shared.Model.QueueEntry>): String =
+    Json { encodeDefaults = true }.encodeToString(QueueUpdate(PlayTimeEstimate.items(entries)))

@@ -23,6 +23,17 @@
     <section id="joined-view" hidden>
       <p class="lead">You're in, <strong id="joined-name"></strong>.</p>
       <p id="status" aria-live="polite"></p>
+
+      <form id="search-form" role="search" novalidate>
+        <label for="search">Find a song</label>
+        <input id="search" type="search" autocomplete="off" placeholder="Song or artist">
+      </form>
+      <p id="search-note" class="note" aria-live="polite"></p>
+      <ul id="results" class="songs"></ul>
+
+      <h2>Queue</h2>
+      <p id="queue-empty" class="note">Nothing queued yet. Search for a song to add the first one.</p>
+      <ol id="queue" class="songs"></ol>
     </section>
 
     <section id="ended-view" hidden>

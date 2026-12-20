@@ -1,0 +1,54 @@
+package com.wheelsofsteel.jukebox.Shared
+
+import com.wheelsofsteel.jukebox.Shared.Model.AddResult
+import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
+import com.wheelsofsteel.jukebox.Shared.Model.PlayTimeEstimate
+import com.wheelsofsteel.jukebox.Shared.Model.Song
+import com.wheelsofsteel.jukebox.Shared.Model.SongSource
+import com.wheelsofsteel.jukebox.Shared.Service.QueueManager
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class QueueTest {
+    private var clock = 0L
+    private var ids = 0
+    private val queue = QueueManager(now = { clock++ }, newId = { "e${ids++}" })
+    private fun song(id: String, ms: Long = 1000, title: String = "T$id") = Song(SongSource.LOCAL, id, title, "A", ms)
+
+    @Test fun addsInOrderAndStampsWhoAndWhen() {
+        queue.add(song("1"), "tok1", "Dev")
+        queue.add(song("2"), "tok2", "Sam")
+        val entries = queue.entries.value
+        assertEquals(listOf("Dev", "Sam"), entries.map { it.addedBy })
+        assertEquals(listOf(0L, 1L), entries.map { it.addedAt })
+    }
+
+    @Test fun rejectsInvalidDuplicateAndOverflow() {
+        assertEquals(AddResult.Invalid, queue.add(song("1", title = " "), "t", "n"))
+        assertEquals(AddResult.Invalid, queue.add(song("1", ms = -1), "t", "n"))
+        assertEquals(AddResult.Invalid, queue.add(song("1", title = "x".repeat(JukeboxConfig.MAX_TEXT_LENGTH + 1)), "t", "n"))
+        queue.add(song("1"), "t", "n")
+        assertEquals(AddResult.Duplicate, queue.add(song("1"), "t", "n"))
+        repeat(JukeboxConfig.MAX_QUEUE_SIZE) { queue.add(song("x$it"), "t", "n") }
+        assertEquals(AddResult.QueueFull, queue.add(song("last"), "t", "n"))
+    }
+
+    @Test fun removeAndClear() {
+        queue.add(song("1"), "t", "n")
+        val id = queue.entries.value.single().id
+        assertTrue(queue.remove(id))
+        assertTrue(!queue.remove(id))
+        queue.add(song("2"), "t", "n")
+        queue.clear()
+        assertTrue(queue.entries.value.isEmpty())
+    }
+
+    @Test fun estimateIsSumOfDurationsAhead() {
+        queue.add(song("1", 60_000), "t", "n")
+        queue.add(song("2", 90_000), "t", "n")
+        queue.add(song("3", 30_000), "t", "n")
+        assertEquals(listOf(0L, 60_000L, 150_000L), PlayTimeEstimate.startsInMs(queue.entries.value))
+        assertTrue(PlayTimeEstimate.startsInMs(emptyList()).isEmpty())
+    }
+}

@@ -51,6 +51,9 @@ class SessionManager(
     /** True if [token] belongs to a guest of the running session (used to authorise the WebSocket). */
     fun isValidToken(token: String): Boolean = state.value?.guests?.any { it.token == token } == true
 
+    /** The guest who owns [token], or null. Used to stamp who added a song. */
+    fun guestFor(token: String): Guest? = state.value?.guests?.firstOrNull { it.token == token }
+
     private companion object {
         private val random = SecureRandom()
 

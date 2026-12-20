@@ -23,7 +23,8 @@ Guest phone --HTTP/WebSocket--> JukeboxServer
 | `GET /` and `/<file>` | Guest web app from `app/src/main/assets/guest/` (404 for unknown files and any path containing `..`). |
 | `POST /api/join` | Body `{code, name}`. 200 `{token, name}`; errors `{error}`: 410 `no_session`, 404 `wrong_code`, 400 `invalid_name`, 409 `full`. |
 | `GET /api/search?q=&token=` | Searches every music source. 200 `{songs:[Song], failed}`; `failed` is true if a source (e.g. YouTube offline) could not be reached. 401 `bad_token` without a valid guest token. |
-| `GET /ws?token=` | WebSocket for joined guests. Pushes `{"type":"session","guests":N}` on every change and `{"type":"ended"}` (then closes) when the session ends. A bad token is closed with a policy-violation code. |
+| `POST /api/queue` | Body `{token, song}`. 201 on success (the new queue arrives by push). 401 `bad_token`; 400 `invalid_song`; 409 `duplicate` or `queue_full`. The song data from the guest is validated (title, lengths, duration), not trusted. |
+| `GET /ws?token=` | WebSocket for joined guests. Pushes `{"type":"session","guests":N}` on every session change and `{"type":"queue","items":[...]}` (the whole queue) on every queue change and once on connect and `{"type":"ended"}` (then closes) when the session ends. A bad token is closed with a policy-violation code. |
 
 The 50-guest cap is enforced at join time (`SessionManager`); a socket needs a valid token, so sockets can never exceed it. Pushes are sent straight from the change, well inside the 2 s target.
 
