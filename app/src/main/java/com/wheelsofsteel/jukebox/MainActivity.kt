@@ -5,6 +5,7 @@ import android.graphics.Color
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.wheelsofsteel.jukebox.HostHome.View.HostHomeView
@@ -19,6 +20,9 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
+        // The foreground-service notification needs this permission to be visible; the server runs either way.
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+            .launch(android.Manifest.permission.POST_NOTIFICATIONS)
         val app = application as JukeboxApp
         setContent {
             val hostHomeViewModel = viewModel { HostHomeViewModel(app.sessionManager, app.networkAddressProvider) }

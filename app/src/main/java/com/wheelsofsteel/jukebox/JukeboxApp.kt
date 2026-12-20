@@ -1,11 +1,29 @@
 package com.wheelsofsteel.jukebox
 
 import android.app.Application
+import android.content.Intent
+import com.wheelsofsteel.jukebox.Shared.Service.JukeboxForegroundService
 import com.wheelsofsteel.jukebox.Shared.Service.NetworkAddressProvider
 import com.wheelsofsteel.jukebox.Shared.Service.SessionManager
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
-/** Application object; holds the app-wide services so the UI and (later) the server share one session. */
+/** Application object; holds the app-wide services so the UI and the web server share one session. */
 class JukeboxApp : Application() {
     val sessionManager = SessionManager()
     val networkAddressProvider by lazy { NetworkAddressProvider(this) }
+    private val scope = MainScope()
+
+    /** Starts the server service while a session is active and stops it when the session ends. */
+    override fun onCreate() {
+        super.onCreate()
+        scope.launch {
+            sessionManager.session.map { it != null }.distinctUntilChanged().collect { active ->
+                val intent = Intent(this@JukeboxApp, JukeboxForegroundService::class.java)
+                if (active) startForegroundService(intent) else stopService(intent)
+            }
+        }
+    }
 }
