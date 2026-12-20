@@ -8,6 +8,7 @@ import com.wheelsofsteel.jukebox.Shared.Service.MediaStoreLibraryReader
 import com.wheelsofsteel.jukebox.Shared.Service.MusicSourceRegistry
 import com.wheelsofsteel.jukebox.Shared.Service.NetworkAddressProvider
 import com.wheelsofsteel.jukebox.Shared.Service.QueueManager
+import com.wheelsofsteel.jukebox.Shared.Service.YouTubeMusicSource
 import com.wheelsofsteel.jukebox.Shared.Service.SessionManager
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -19,7 +20,10 @@ class JukeboxApp : Application() {
     val sessionManager = SessionManager()
     val queueManager = QueueManager()
     val localMusicSource by lazy { LocalMusicSource(MediaStoreLibraryReader(this)) }
-    val musicSources by lazy { MusicSourceRegistry(listOf(localMusicSource)) } // YouTube joins in a later PR
+    /** Local files always; YouTube only when a key was set at build time (a build without one still works offline). */
+    val musicSources by lazy {
+        MusicSourceRegistry(listOfNotNull(localMusicSource, BuildConfig.YOUTUBE_API_KEY.takeIf { it.isNotBlank() }?.let { YouTubeMusicSource(it) }))
+    }
     val networkAddressProvider by lazy { NetworkAddressProvider(this) }
     private val scope = MainScope()
 
