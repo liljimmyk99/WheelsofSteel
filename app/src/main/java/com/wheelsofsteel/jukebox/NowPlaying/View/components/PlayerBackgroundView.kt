@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -38,11 +40,15 @@ fun PlayerBackgroundView(background: PlayerBackground, image: ImageBitmap?, modi
             Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = JukeboxConfig.IMAGE_DIM_ALPHA)))
         }
         val colors = MaterialTheme.colorScheme
+        var textColor = LocalContentColor.current
         val scheme = if (fill == null) colors else {
             val worstBackground = if (background is PlayerBackground.Image) Contrast.brightestUnderDim(JukeboxConfig.IMAGE_DIM_ALPHA) else fill.toArgb()
             val text = Color(Contrast.textOn(worstBackground))
-            colors.copy(onBackground = text, onSurface = text, primary = text, onPrimary = fill, outline = text)
+            textColor = text // Text() takes its color from LocalContentColor (set by the Surface), not from the scheme
+            colors.copy(onBackground = text, onSurface = text, primary = text, onPrimary = fill, outline = text, outlineVariant = text)
         }
-        MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography) { Box(Modifier.padding(16.dp)) { content() } }
+        MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography) {
+            CompositionLocalProvider(LocalContentColor provides textColor) { Box(Modifier.padding(16.dp)) { content() } }
+        }
     }
 }
