@@ -132,6 +132,7 @@ function renderQueue() {
     const score = document.createElement("span");
     score.className = "score";
     score.textContent = item.score;
+    score.setAttribute("role", "img"); // aria-label is only valid on an element with a role
     score.setAttribute("aria-label", `${item.score} votes`);
     votes.append(voteButton(id, song, item.myVote, 1, "Upvote"), score, voteButton(id, song, item.myVote, -1, "Downvote"));
     return row(song, `${song.artist} · ${formatDuration(song.durationMs)} · added by ${addedBy}`, when, votes);
