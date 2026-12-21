@@ -10,4 +10,10 @@ object JukeboxConfig {
 
     /** Longest display name a guest may use. */
     const val MAX_NAME_LENGTH = 30
+
+    /** Most songs the queue holds, so a runaway guest cannot grow it forever. [Guess] */
+    const val MAX_QUEUE_SIZE = 200
+
+    /** Longest title or artist accepted from a guest's add request. */
+    const val MAX_TEXT_LENGTH = 200
 }

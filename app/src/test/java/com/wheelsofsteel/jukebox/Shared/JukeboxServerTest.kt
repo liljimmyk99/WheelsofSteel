@@ -9,6 +9,8 @@ import com.wheelsofsteel.jukebox.Shared.Model.Song
 import com.wheelsofsteel.jukebox.Shared.Model.SongSource
 import com.wheelsofsteel.jukebox.Shared.Service.MusicSource
 import com.wheelsofsteel.jukebox.Shared.Service.MusicSourceRegistry
+import com.wheelsofsteel.jukebox.Shared.Service.QueueManager
+import com.wheelsofsteel.jukebox.Shared.Model.AddSongRequest
 import com.wheelsofsteel.jukebox.Shared.Service.SessionManager
 import com.wheelsofsteel.jukebox.Shared.Service.jukeboxModule
 import io.ktor.client.HttpClient
@@ -39,11 +41,12 @@ class JukeboxServerTest {
     private val manager = SessionManager(newCode = { "AB3K" })
     private val song = Song(SongSource.LOCAL, "1", "Hey", "Band", 1000)
     private val source = object : MusicSource { override suspend fun search(query: String) = listOf(song) }
+    private val queue = QueueManager()
     private val assets = mapOf("guest/index.html" to "<html>hi</html>", "guest/app.css" to "body{}")
 
     private fun server(block: suspend ApplicationTestBuilder.(HttpClient) -> Unit) = runBlocking {
         testApplication {
-            application { jukeboxModule(manager, MusicSourceRegistry(listOf(source))) { path -> assets[path]?.byteInputStream() } }
+            application { jukeboxModule(manager, MusicSourceRegistry(listOf(source)), queue) { path -> assets[path]?.byteInputStream() } }
             val client = createClient {
                 install(ContentNegotiation) { json() }
                 install(WebSockets)
@@ -92,6 +95,7 @@ class JukeboxServerTest {
         val token = client.join("AB3K", "Dev").body<JoinResponse>().token
         client.webSocket("/ws?token=$token") {
             assertEquals("""{"type":"session","guests":1}""", (incoming.receive() as Frame.Text).readText())
+            assertEquals("""{"items":[],"type":"queue"}""", (incoming.receive() as Frame.Text).readText())
             client.join("AB3K", "Sam")
             assertEquals("""{"type":"session","guests":2}""", withTimeout(2000) { (incoming.receive() as Frame.Text).readText() })
             manager.end()
@@ -107,7 +111,8 @@ class JukeboxServerTest {
             kotlinx.coroutines.GlobalScope.let { scope ->
                 scope.launch(kotlinx.coroutines.Dispatchers.Default) {
                     client.webSocket("/ws?token=$token") {
-                        incoming.receive() // initial state
+                        incoming.receive() // initial session
+                        incoming.receive() // initial queue
                         withTimeout(5000) { incoming.receive() }
                         received.incrementAndGet()
                     }
@@ -125,5 +130,20 @@ class JukeboxServerTest {
         assertEquals(HttpStatusCode.Unauthorized, client.get("/api/search?q=hey").status)
         val token = client.join("AB3K", "Dev").body<JoinResponse>().token
         assertEquals(listOf(song), client.get("/api/search?q=hey&token=$token").body<SearchResponse>().songs)
+    }
+
+    @Test fun addingASongPushesTheQueueWithWhoAddedAndNoToken() = server { client ->
+        manager.start()
+        val token = client.join("AB3K", "Dev").body<JoinResponse>().token
+        suspend fun add(t: String) = client.post("/api/queue") { contentType(ContentType.Application.Json); setBody(AddSongRequest(t, song)) }
+        assertEquals(HttpStatusCode.Unauthorized, add("nope").status)
+        client.webSocket("/ws?token=$token") {
+            incoming.receive(); incoming.receive() // session + empty queue
+            assertEquals(HttpStatusCode.Created, add(token).status)
+            val pushed = withTimeout(2000) { (incoming.receive() as Frame.Text).readText() }
+            assertTrue(pushed, pushed.contains("\"addedBy\":\"Dev\"") && pushed.contains("\"startsInMs\":0"))
+            assertTrue(pushed, !pushed.contains(token))
+        }
+        assertEquals(HttpStatusCode.Conflict, add(token).status)
     }
 }

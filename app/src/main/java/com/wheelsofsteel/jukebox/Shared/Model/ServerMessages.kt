@@ -16,3 +16,9 @@ import kotlinx.serialization.Serializable
 
 /** Body of `GET /api/search`: matching [songs] from every source; [failed] is true if a source could not be reached. */
 @Serializable data class SearchResponse(val songs: List<Song>, val failed: Boolean = false)
+
+/** Body of `POST /api/queue`: the song a guest wants to add. */
+@Serializable data class AddSongRequest(val token: String, val song: Song)
+
+/** Pushed to every guest on each queue change (and once on connect): the whole queue, in play order. */
+@Serializable data class QueueUpdate(val items: List<QueueItem>, val type: String = "queue")

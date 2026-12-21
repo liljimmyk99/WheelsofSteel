@@ -1,0 +1,30 @@
+package com.wheelsofsteel.jukebox.Shared.Model
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
+
+/**
+ * One song waiting in the queue. [addedBy] is the guest's display name; [addedByToken] stays on the
+ * tablet (it is `@Transient`, never sent to guests, because the token is that guest's secret).
+ */
+@Serializable
+data class QueueEntry(
+    val id: String,
+    val song: Song,
+    val addedBy: String,
+    val addedAt: Long,
+    @Transient val addedByToken: String = "",
+)
+
+/** What a guest sees per queue row: the entry plus when it is expected to start, [startsInMs] from now. */
+@Serializable data class QueueItem(val entry: QueueEntry, val startsInMs: Long)
+
+/** Outcome of adding a song. */
+sealed interface AddResult {
+    data class Added(val entry: QueueEntry) : AddResult
+    /** The song is not valid (blank title, absurd length). */
+    data object Invalid : AddResult
+    /** The same song is already in the queue. */
+    data object Duplicate : AddResult
+    data object QueueFull : AddResult
+}
