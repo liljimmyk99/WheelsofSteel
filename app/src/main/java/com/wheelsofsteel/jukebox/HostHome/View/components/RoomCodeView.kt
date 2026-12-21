@@ -24,7 +24,7 @@ fun RoomCodeView(code: String, modifier: Modifier = Modifier) {
         Text(
             code,
             fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             fontSize = 72.sp,
             letterSpacing = 12.sp,
             modifier = Modifier.semantics { contentDescription = code.toCharArray().joinToString(" ") },

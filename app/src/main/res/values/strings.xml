@@ -16,7 +16,10 @@
     <string name="queue_order_by_votes">Order by votes (ties go to who was first)</string>
     <string name="queue_empty">Nothing queued yet. Guests can add songs from their phones.</string>
     <string name="queue_row_subtitle">%1$s · added by %2$s</string>
-    <string name="queue_score">%1$d votes</string>
+    <plurals name="queue_score">
+        <item quantity="one">%d vote</item>
+        <item quantity="other">%d votes</item>
+    </plurals>
     <string name="queue_drag_handle">Drag to move %1$s</string>
     <string name="queue_move_up">Move up</string>
     <string name="queue_move_down">Move down</string>

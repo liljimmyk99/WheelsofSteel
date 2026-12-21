@@ -29,11 +29,22 @@ function row(song, metaText, ...buttons) {
   return li;
 }
 
+/** A 1.5-stroke chevron as inline SVG (hidden from screen readers; the button's aria-label names it). */
+function chevron(up) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 18 18");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", up ? "M4 11 L9 6 L14 11" : "M4 7 L9 12 L14 7");
+  svg.append(path);
+  return svg;
+}
+
 /** One up/down arrow; [mine] is the guest's current vote, so the pressed state is announced. */
-function voteButton(entryId, song, mine, direction, glyph, verb) {
+function voteButton(entryId, song, mine, direction, verb) {
   const button = document.createElement("button");
   button.type = "button";
-  button.textContent = glyph;
+  button.append(chevron(direction === 1));
   button.setAttribute("aria-label", `${verb} ${song.title}`);
   button.setAttribute("aria-pressed", String(mine === direction));
   button.onclick = () => sendVote(entryId, voteAfterTap(mine, direction));
@@ -81,7 +92,7 @@ function renderQueue() {
     score.className = "score";
     score.textContent = item.score;
     score.setAttribute("aria-label", `${item.score} votes`);
-    votes.append(voteButton(id, song, item.myVote, 1, "▲", "Upvote"), score, voteButton(id, song, item.myVote, -1, "▼", "Downvote"));
+    votes.append(voteButton(id, song, item.myVote, 1, "Upvote"), score, voteButton(id, song, item.myVote, -1, "Downvote"));
     return row(song, `${song.artist} · ${formatDuration(song.durationMs)} · added by ${addedBy}`, when, votes);
   }));
 }

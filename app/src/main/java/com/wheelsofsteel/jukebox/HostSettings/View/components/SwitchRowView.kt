@@ -19,7 +19,7 @@ fun SwitchRowView(label: String, help: String, checked: Boolean, onChange: (Bool
         Switch(checked = checked, onCheckedChange = onChange)
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyLarge)
-            Text(help, style = MaterialTheme.typography.bodyMedium)
+            Text(help, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f))
         }
     }
 }

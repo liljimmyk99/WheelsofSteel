@@ -63,7 +63,7 @@ fun NowPlayingContent(
                 AlbumArtView(state.sourceId, state.title)
             }
             Text(state.title, style = MaterialTheme.typography.headlineMedium)
-            Text(state.artist, style = MaterialTheme.typography.titleMedium)
+            Text(state.artist, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f))
             ProgressBarView(state.progress, state.positionMs, state.durationMs)
         }
         UpNextView(state.upNext)
