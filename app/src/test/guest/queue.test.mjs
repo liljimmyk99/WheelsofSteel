@@ -28,6 +28,7 @@ test("formatDuration and error messages", () => {
   assert.match(addErrorMessage(undefined), /Couldn't add/);
   assert.match(addErrorMessage("explicit"), /explicit/);
   assert.match(linkErrorMessage("explicit"), /explicit/);
+  assert.match(addErrorMessage("queue_locked"), /locked/);
 });
 
 test("tapping the same arrow again removes the vote, the other arrow switches it", () => {

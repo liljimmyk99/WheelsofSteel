@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wheelsofsteel.jukebox.NowPlaying.Model.NowPlayingState
 import com.wheelsofsteel.jukebox.NowPlaying.View.components.AlbumArtView
+import com.wheelsofsteel.jukebox.NowPlaying.View.components.PlaybackControlsView
 import com.wheelsofsteel.jukebox.NowPlaying.View.components.ProgressBarView
 import com.wheelsofsteel.jukebox.NowPlaying.View.components.UpNextView
 import com.wheelsofsteel.jukebox.NowPlaying.View.components.YouTubePlayerView
@@ -32,11 +33,11 @@ fun NowPlayingView(viewModel: NowPlayingViewModel, modifier: Modifier = Modifier
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.appStopped() }
     NowPlayingContent(
         viewModel.state.collectAsStateWithLifecycle().value, viewModel::dismissNotice,
-        viewModel::youTubeState, viewModel::youTubeEnded, viewModel::youTubeFailed, modifier,
+        viewModel::youTubeState, viewModel::youTubeEnded, viewModel::youTubeFailed, viewModel::togglePlay, viewModel::skip, modifier,
     )
 }
 
-/** Stateless layout: album art, title, artist, progress, the next songs, and the host notice if there is one. */
+/** Stateless layout: album art, title, artist, progress, pause and skip, the next songs, and the host notice if there is one. */
 @Composable
 fun NowPlayingContent(
     state: NowPlayingState,
@@ -44,6 +45,8 @@ fun NowPlayingContent(
     onYouTubeState: (Boolean, Long) -> Unit,
     onYouTubeEnded: () -> Unit,
     onYouTubeFailed: (entryId: String, notice: String) -> Unit,
+    onTogglePlay: () -> Unit,
+    onSkip: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -65,6 +68,7 @@ fun NowPlayingContent(
             Text(state.title, style = MaterialTheme.typography.headlineMedium)
             Text(state.artist, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f))
             ProgressBarView(state.progress, state.positionMs, state.durationMs)
+            PlaybackControlsView(state.title, state.isPlaying, onTogglePlay, onSkip)
         }
         UpNextView(state.upNext)
     }

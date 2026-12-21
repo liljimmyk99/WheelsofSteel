@@ -32,6 +32,16 @@
     <string name="dismiss">Dismiss</string>
     <string name="youtube_failed">That YouTube video can\'t play here, so it was skipped.</string>
     <string name="youtube_offline">No internet connection, so the YouTube song was skipped.</string>
+    <string name="control_skip">Skip</string>
+    <string name="control_skip_description">Skip %1$s</string>
+    <string name="control_pause">Pause</string>
+    <string name="control_resume">Resume</string>
+    <string name="queue_pin_next">Play next</string>
+    <string name="queue_pin_next_description">Play %1$s next</string>
+    <string name="queue_remove">Remove</string>
+    <string name="queue_remove_description">Remove %1$s from the queue</string>
+    <string name="settings_lock">Lock the queue</string>
+    <string name="settings_lock_help">Guests can still vote, but cannot add songs until you unlock it.</string>
     <string name="settings_title">Settings</string>
     <string name="settings_autoplay">Autoplay</string>
     <string name="settings_autoplay_help">When the queue is empty, play songs from this tablet in random order.</string>

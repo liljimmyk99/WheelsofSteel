@@ -29,6 +29,9 @@ class PlaybackManager(
         return next
     }
 
+    /** Host skip: stops the current song and starts the next one (or goes idle). Instant, no waiting on the player. */
+    fun skip(): QueueEntry? = advance()
+
     /** Starts playing when nothing is playing and a song is waiting; called whenever the queue changes. */
     @Synchronized
     fun startIfIdle() {

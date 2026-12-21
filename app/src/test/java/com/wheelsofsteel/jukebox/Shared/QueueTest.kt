@@ -52,4 +52,27 @@ class QueueTest {
         assertEquals(listOf(0L, 60_000L, 150_000L), PlayTimeEstimate.startsInMs(queue.entries))
         assertTrue(PlayTimeEstimate.startsInMs(emptyList()).isEmpty())
     }
+
+    @Test fun pinToNextMovesToFrontAndReturnsToFirstComeOrder() {
+        queue.add(song("1"), "t", "n"); queue.add(song("2"), "t", "n"); queue.add(song("3"), "t", "n")
+        queue.setMode(com.wheelsofsteel.jukebox.Shared.Model.OrderMode.BY_VOTES)
+        val third = queue.entries[2].id
+        assertTrue(queue.pinToNext(third))
+        assertEquals(third, queue.peekNext()?.id)
+        assertEquals(com.wheelsofsteel.jukebox.Shared.Model.OrderMode.FIRST_COME, queue.state.value.mode)
+        assertTrue(!queue.pinToNext("missing"))
+    }
+
+    @Test fun lockedQueueRefusesAddsButStillAllowsRemoveAndVote() {
+        queue.add(song("1"), "t", "n")
+        val id = queue.entries.single().id
+        queue.setLocked(true)
+        assertEquals(AddResult.Locked, queue.add(song("2"), "t", "n"))
+        assertTrue(queue.vote(id, "g", 1))
+        queue.setLocked(false)
+        assertTrue(queue.add(song("2"), "t", "n") is AddResult.Added)
+        queue.setLocked(true)
+        queue.clear()
+        assertTrue(!queue.state.value.locked)
+    }
 }

@@ -11,6 +11,8 @@ data class QueueState(
     val entries: List<QueueEntry> = emptyList(),
     val votes: Map<String, Map<String, Int>> = emptyMap(),
     val mode: OrderMode = OrderMode.FIRST_COME,
+    /** The host locked the queue: guests can still vote and watch, but cannot add songs. */
+    val locked: Boolean = false,
 ) {
     /** Net votes (ups minus downs) for [entryId]. */
     fun score(entryId: String): Int = votes[entryId]?.values?.sum() ?: 0

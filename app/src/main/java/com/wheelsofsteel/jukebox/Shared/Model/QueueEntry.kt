@@ -39,6 +39,8 @@ sealed interface AddResult {
     /** The same song is already in the queue. */
     data object Duplicate : AddResult
     data object QueueFull : AddResult
+    /** The host locked the queue, so guests cannot add songs. */
+    data object Locked : AddResult
     /** The explicit filter is on and the song looks explicit. */
     data object Explicit : AddResult
 }

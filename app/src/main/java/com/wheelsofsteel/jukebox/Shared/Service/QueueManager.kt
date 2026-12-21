@@ -34,6 +34,7 @@ class QueueManager(
     @Synchronized
     fun add(song: Song, guestToken: String, guestName: String): AddResult {
         val current = mutableState.value
+        if (current.locked) return AddResult.Locked
         if (song.sourceId.isBlank() || song.title.isBlank() ||
             song.title.length > JukeboxConfig.MAX_TEXT_LENGTH || song.artist.length > JukeboxConfig.MAX_TEXT_LENGTH ||
             song.durationMs <= 0
@@ -98,6 +99,15 @@ class QueueManager(
         return true
     }
 
+    /** Host puts [entryId] first in line (next to play). Same rules as [move] to index 0. False if the entry is unknown. */
+    fun pinToNext(entryId: String): Boolean = move(entryId, 0)
+
+    /** Host locks or unlocks the queue; while locked, [add] refuses with [AddResult.Locked]. Removing, voting and reordering still work. */
+    @Synchronized
+    fun setLocked(locked: Boolean) {
+        mutableState.value = mutableState.value.copy(locked = locked)
+    }
+
     /** The entry that plays next (head of the shown order), or null if the queue is empty. */
     fun peekNext(): QueueEntry? = entries.firstOrNull()
 
@@ -105,7 +115,7 @@ class QueueManager(
     @Synchronized
     fun popNext(): QueueEntry? = peekNext()?.also { remove(it.id) }
 
-    /** Empties the queue and votes (the session ended). The mode goes back to the default. */
+    /** Empties the queue and votes (the session ended). The mode and the lock go back to their defaults. */
     @Synchronized
     fun clear() {
         mutableState.value = QueueState()

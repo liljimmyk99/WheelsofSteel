@@ -109,7 +109,7 @@ class JukeboxServerTest {
         val token = client.join("AB3K", "Dev").body<JoinResponse>().token
         client.webSocket("/ws?token=$token") {
             assertEquals("""{"type":"session","guests":1}""", (incoming.receive() as Frame.Text).readText())
-            assertEquals("""{"items":[],"type":"queue"}""", (incoming.receive() as Frame.Text).readText())
+            assertEquals("""{"items":[],"type":"queue","locked":false}""", (incoming.receive() as Frame.Text).readText())
             client.join("AB3K", "Sam")
             assertEquals("""{"type":"session","guests":2}""", withTimeout(2000) { (incoming.receive() as Frame.Text).readText() })
             manager.end()
@@ -224,5 +224,34 @@ class JukeboxServerTest {
         assertEquals(HttpStatusCode.NotFound, link(token, "https://youtu.be/dQw4w9WgXcQ").status)
         youtubeReply = { error("offline") }
         assertEquals(HttpStatusCode.BadGateway, link(token, "https://youtu.be/dQw4w9WgXcQ").status)
+    }
+
+    @Test fun lockedQueueAnswers423AndPushesTheLockToGuests() = server { client ->
+        manager.start()
+        val token = client.join("AB3K", "Dev").body<JoinResponse>().token
+        client.webSocket("/ws?token=$token") {
+            incoming.receive(); incoming.receive() // session + queue
+            queue.setLocked(true)
+            assertTrue(withTimeout(2000) { (incoming.receive() as Frame.Text).readText() }.contains("\"locked\":true"))
+            val refused = client.post("/api/queue") { contentType(ContentType.Application.Json); setBody(AddSongRequest(token, song)) }
+            assertEquals(HttpStatusCode.Locked, refused.status)
+            assertEquals("queue_locked", refused.body<ErrorResponse>().error)
+        }
+    }
+
+    @Test fun hostRemoveAndPinReachGuestsWithinTwoSeconds() = server { client ->
+        manager.start()
+        val token = client.join("AB3K", "Dev").body<JoinResponse>().token
+        val other = Song(SongSource.LOCAL, "2", "Second", "Band", 1000)
+        queue.add(song, "t", "Dev"); queue.add(other, "t", "Dev")
+        client.webSocket("/ws?token=$token") {
+            incoming.receive(); incoming.receive() // session + queue
+            queue.pinToNext(queue.entries.last().id)
+            val pinned = withTimeout(2000) { (incoming.receive() as Frame.Text).readText() }
+            assertTrue(pinned, pinned.indexOf("Second") < pinned.indexOf("Hey"))
+            queue.remove(queue.entries.first().id)
+            val removed = withTimeout(2000) { (incoming.receive() as Frame.Text).readText() }
+            assertTrue(removed, !removed.contains("Second") && removed.contains("Hey"))
+        }
     }
 }
