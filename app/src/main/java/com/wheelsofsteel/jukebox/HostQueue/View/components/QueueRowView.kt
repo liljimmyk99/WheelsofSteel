@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,6 +27,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -73,23 +76,27 @@ fun QueueRowView(item: HostQueueItem, index: Int, lastIndex: Int, onMove: (Int) 
             contentAlignment = Alignment.Center,
         ) { GripIcon(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)) }
         Column(Modifier.weight(1f)) {
-            Text(item.title, style = MaterialTheme.typography.titleMedium)
+            Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) // a long title must not push the buttons off the row
             Text(
                 stringResource(R.string.queue_row_subtitle, item.artist, item.addedBy),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f),
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onPinToNext, enabled = index > 0, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = pinLabel }) {
-                    Text(stringResource(R.string.queue_pin_next))
+                    Text(stringResource(R.string.queue_pin_next), maxLines = 1)
                 }
                 TextButton(onClick = onRemove, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = removeLabel }) {
-                    Text(stringResource(R.string.queue_remove))
+                    Text(stringResource(R.string.queue_remove), maxLines = 1)
                 }
             }
         }
+        // Just the number on screen (the long "0 votes" label squeezed the title); TalkBack still hears the full "N votes".
+        val scoreLabel = pluralStringResource(R.plurals.queue_score, abs(item.score), item.score)
         Text(
-            pluralStringResource(R.plurals.queue_score, abs(item.score), item.score),
-            style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 4.dp),
+            item.score.toString(),
+            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(min = 32.dp).semantics { contentDescription = scoreLabel },
         )
         TextButton(onClick = { onMove(index - 1) }, enabled = index > 0, modifier = Modifier.size(48.dp)) {
             ChevronIcon(up = true, color = MaterialTheme.colorScheme.onBackground.copy(alpha = if (index > 0) 1f else 0.38f), Modifier.semantics { contentDescription = moveUp })

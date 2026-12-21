@@ -46,7 +46,7 @@
     <string name="settings_room_lock_help">Nobody new can join. Guests already in keep adding and voting.</string>
     <string name="cancel">Cancel</string>
     <string name="guests_title">Guests</string>
-    <string name="guests_empty">Nobody has joined yet.</string>
+    <string name="guests_empty">Nobody has joined yet</string>
     <string name="guest_muted">Muted: can\'t add songs or vote</string>
     <string name="guest_mute">Mute</string>
     <string name="guest_unmute">Unmute</string>

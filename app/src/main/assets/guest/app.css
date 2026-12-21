@@ -32,7 +32,7 @@ html[data-theme="retro"] {
   --display: "Lobster", Georgia, serif;
   --body: "Oswald", system-ui, sans-serif;
 }
-html[data-theme="retro"] h1, html[data-theme="retro"] h2 { font-weight: 400; } /* Lobster has no bold */
+html[data-theme="retro"] h1, html[data-theme="retro"] h2 { font-weight: 400; } /* Lobster has a single weight */
 html[data-theme="neon"] {
   --paper: #0b1026;
   --ink: #e8f7ff;
@@ -98,14 +98,14 @@ body {
   font: 1rem/1.5 var(--body);
 }
 main { max-width: 28rem; margin: 0 auto; padding: 2rem 1.25rem; }
-h1, h2 { font-family: var(--display); }
+h1, h2 { font-family: var(--display); font-weight: 500; }
 h1 { font-size: 2.5rem; line-height: 1.1; margin: 0 0 1.5rem; }
 .lead { font-size: 1.25rem; margin: 0 0 1.5rem; }
-label { display: block; font-weight: 600; margin: 1.25rem 0 0.375rem; }
+label { display: block; font-weight: 500; margin: 1.25rem 0 0.5rem; }
 input {
   width: 100%;
   min-height: 3.25rem; /* above the 48px touch target even at the default size */
-  padding: 0.5rem 0.875rem;
+  padding: 0.5rem 1rem;
   font: inherit;
   color: var(--ink);
   background: var(--field);
@@ -118,35 +118,50 @@ button {
   min-height: 3.5rem;
   margin-top: 1.5rem;
   font: inherit;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--on-accent);
   background: var(--accent);
   border: 0;
   border-radius: 0.5rem;
 }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
-.error { min-height: 1.5rem; margin: 0.75rem 0 0; color: var(--error); font-weight: 600; }
+.error { min-height: 1.5rem; margin: 0.75rem 0 0; color: var(--error); font-weight: 500; }
 h2 { font-size: 1.5rem; margin: 2rem 0 0.5rem; }
 .note { margin: 0.5rem 0; }
 .songs { list-style: none; margin: 0.5rem 0 0; padding: 0; }
-.songs li { display: flex; align-items: center; gap: 0.75rem; padding: 0.625rem 0; border-top: 1px solid var(--hairline); }
+.songs li { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 0; border-top: 1px solid var(--hairline); }
 .songs .info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .songs .meta { display: block; font-size: 0.875rem; }
 button.secondary { margin-top: 1rem; color: var(--ink); background: transparent; border: 2px solid var(--line); }
-.songs button { width: auto; min-width: 3rem; min-height: 3rem; margin: 0; padding: 0 0.875rem; }
-.songs .when { color: var(--ink); background: transparent; border: 2px solid var(--line); }
+.songs button { width: auto; min-width: 3rem; min-height: 3rem; margin: 0; padding: 0 1rem; }
+.songs .when { font-variant-numeric: tabular-nums; color: var(--ink); background: transparent; border: 2px solid var(--line); }
 .votes { display: flex; align-items: center; gap: 0.25rem; }
-.votes .score { min-width: 1.75rem; text-align: center; font-weight: 600; }
-.votes svg { width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.votes .score { min-width: 1.75rem; text-align: center; font-weight: 500; font-variant-numeric: tabular-nums; }
+.votes svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .songs .votes button { min-width: 3rem; padding: 0; color: var(--ink); background: transparent; border: 2px solid var(--line); }
 .songs .votes button[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
 .songs li { flex-wrap: wrap; }
-.now { padding: 1rem; margin: 0 0 1rem; border: 1px solid var(--hairline); border-radius: 0.75rem; }
+.now { position: relative; isolation: isolate; padding: 1rem; margin: 0 0 1rem; border: 1px solid var(--hairline); border-radius: 0.75rem; }
+/* The card's one decoration: a record in the corner, drawn behind the text from the theme's own accent and hairline. */
+.now::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 1rem;
+  right: 1rem;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle closest-side, var(--accent) 0 18%, transparent 18%),
+    repeating-radial-gradient(circle closest-side, transparent 0 3px, var(--hairline) 3px 4px);
+  pointer-events: none;
+}
 .now p { margin: 0; }
-.now-title { font-size: 1.25rem; font-weight: 600; overflow-wrap: anywhere; }
-.now .meta { font-size: 0.875rem; }
+.now-title { font-size: 1.25rem; font-weight: 500; overflow-wrap: anywhere; }
+.now .meta { font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .now progress { display: block; width: 100%; height: 0.75rem; margin: 0.5rem 0 0.25rem; accent-color: var(--line); } /* --line passes 3:1 on the page in every theme; Cassette's yellow accent does not */
-.banner { padding: 0.75rem 1rem; font-weight: 600; border: 2px solid var(--line); border-radius: 0.75rem; }
+.banner { padding: 0.75rem 1rem; font-weight: 500; border: 2px solid var(--line); border-radius: 0.75rem; }
 .check { display: flex; align-items: center; gap: 0.75rem; min-height: 3rem; margin: 0.5rem 0; }
 .check input { width: 1.5rem; height: 1.5rem; margin: 0; }
 [hidden] { display: none; }

@@ -99,9 +99,8 @@ fun HostHomeContent(
             BoxWithConstraints(Modifier.safeDrawingPadding().padding(top = THEME_TRIM_HEIGHT)) {
                 if (maxWidth >= TWO_COLUMN_MIN_WIDTH) {
                     Row(Modifier.fillMaxSize().padding(32.dp), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
-                        Box(Modifier.weight(1.2f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                            Column(Modifier.verticalScroll(rememberScrollState())) { nowPlaying() }
-                        }
+                        // Bounded height: the player pins its buttons at the bottom and scrolls the rest itself, so only the right column scrolls.
+                        Box(Modifier.weight(1.2f).fillMaxHeight()) { nowPlaying() }
                         Column(
                             Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
                             horizontalAlignment = Alignment.CenterHorizontally,
