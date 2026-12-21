@@ -57,7 +57,7 @@ function renderNowPlaying() {
   if (!nowPlaying) return;
   const song = nowPlaying.song;
   $("now-title").textContent = nowPlayingTitle(nowPlaying);
-  $("now-artist").textContent = song ? song.artist : "";
+  $("now-artist").textContent = song ? (nowPlaying.autoplay ? `${song.artist} · Autoplay` : song.artist) : "";
   $("now-progress").hidden = !song;
   if (song) $("now-progress").value = positionNow(nowPlaying, receivedAt, Date.now()) / song.durationMs;
   $("now-time").textContent = progressLabel(nowPlaying, receivedAt, Date.now());

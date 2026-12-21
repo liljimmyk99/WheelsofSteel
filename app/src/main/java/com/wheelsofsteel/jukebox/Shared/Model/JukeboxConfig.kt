@@ -22,4 +22,10 @@ object JukeboxConfig {
 
     /** Most songs one library page returns. */
     const val LIBRARY_PAGE_SIZE = 50
+
+    /** Whether autoplay is on when the app starts. [Guess] on, so music never stops. */
+    const val AUTOPLAY_DEFAULT = true
+
+    /** Most library songs autoplay holds in its shuffle pool, so a huge library cannot use much memory. */
+    const val AUTOPLAY_POOL_MAX = 2000
 }

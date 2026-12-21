@@ -34,7 +34,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * Pushed to every guest when the song changes or playback pauses/resumes (and once on connect). [song] is null when
- * nothing plays. [positionMs] is the position when this was sent; the guest page counts on from there while [isPlaying],
+ * nothing plays; [autoplay] is true when the jukebox picked it itself. [positionMs] is the position when this was sent; the guest page counts on from there while [isPlaying],
  * so no message is needed every second.
  */
-@Serializable data class NowPlayingUpdate(val song: Song?, val isPlaying: Boolean, val positionMs: Long, val type: String = "nowplaying")
+@Serializable data class NowPlayingUpdate(val song: Song?, val isPlaying: Boolean, val positionMs: Long, val autoplay: Boolean = false, val type: String = "nowplaying")

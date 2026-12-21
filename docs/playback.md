@@ -34,3 +34,10 @@ Not covered by unit tests (needs a device): rendering, autoplay in the WebView, 
 - `JukeboxServer` sends `NowPlayingUpdate` (`{"type":"nowplaying","song":…|null,"isPlaying":…,"positionMs":…}`) to every guest each time `PlaybackManager.state` changes (song change, pause, resume, seek) and once when a guest connects. The host's notice is never sent.
 - `positionMs` is the position when the message was sent. The guest page (`nowplaying.js`, tested in `app/src/test/guest/nowplaying.test.mjs`) counts on from the moment it arrived while the song is playing, so there is no per-second traffic and no clock sync between phone and tablet.
 - The card sits above the search box in `index.html`; its title is an `aria-live` region and the bar has a label.
+
+## Autoplay (queue empty)
+- `PlaybackManager.autoplayIfIdle(source)` plays a song from an `AutoplaySource` when nothing is playing, the queue is empty and the host has autoplay on (`HostSettings.autoplayEnabled`). It checks twice, so a guest queueing a song during the lookup wins.
+- `ShuffleLibraryAutoplay` (`Shared/Service/AutoplaySource.kt`) reads the tablet's library once (up to `JukeboxConfig.AUTOPLAY_POOL_MAX` songs), plays it in random order, reshuffles when it runs out and avoids a back-to-back repeat. Local files only, so it works offline. **[Guess]** the host picking a specific playlist is a later addition; `AutoplaySource` is the place to plug it in.
+- `PlaybackService` re-checks on every playback, queue or setting change. An autoplayed song is a `QueueEntry` whose id starts with `autoplay-` (`isAutoplay`), shown to guests as "Autoplay". A song a guest queues plays after the current autoplay song.
+- The host switch lives in `HostSettings/` (`HostSettingsView`, `HostSettingsViewModel`), default on (`JukeboxConfig.AUTOPLAY_DEFAULT`, **[Guess]**). Settings are in memory and reset when the app restarts.
+- Not measured on a device: the first autoplay after a session starts reads the library, so the <2 s target depends on library size (a few thousand songs page in well under a second in principle).
