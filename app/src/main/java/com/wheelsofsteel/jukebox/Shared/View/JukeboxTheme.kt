@@ -119,10 +119,15 @@ private fun typographyOf(display: FontFamily, body: FontFamily): Typography {
 /** The full color scheme of [theme], including the container slots chips use (kept public to the module so contrast can be unit tested). */
 internal fun colorSchemeFor(theme: ThemeId): ColorScheme {
     val c = lookFor(theme).colors
-    // Chips and other containers use these slots; without this they keep Material's default lavender.
+    // Chips, dialogs and other containers use these slots; without this they keep Material's default lavender.
+    // Dialogs (surfaceContainerHigh) sit on the background itself: the scrim sets them apart, and a darker
+    // tint drops the red text buttons of Modern and Tiki below 4.5:1. Highest is the switch track.
+    val tint = lerp(c.background, c.onBackground, 0.08f)
     return c.copy(
         secondaryContainer = lerp(c.background, c.primary, 0.25f), onSecondaryContainer = c.onBackground,
-        surfaceVariant = lerp(c.background, c.onBackground, 0.08f), onSurfaceVariant = c.onBackground, outlineVariant = c.outline,
+        surfaceVariant = tint, onSurfaceVariant = c.onBackground, outlineVariant = c.outline,
+        surfaceContainerLowest = c.background, surfaceContainerLow = c.background, surfaceContainer = c.background,
+        surfaceContainerHigh = c.background, surfaceContainerHighest = tint,
     )
 }
 

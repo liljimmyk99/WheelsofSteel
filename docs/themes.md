@@ -13,6 +13,7 @@ The host picks one of six themes (Modern, Retro 1950s, Neon arcade, Vinyl lounge
 - Decoration: Retro draws a checkerboard band on the top edge (tablet `themeTrim()` in `Shared/View/ThemeTrim.kt`, guest `body::before`). It takes no layout space and sits above the content, never over the player.
 - Dark themes (Neon arcade, Vinyl lounge) set `ThemeId.isDark`; `MainActivity` then switches the system bar icons to light. Guest CSS uses `--on-accent`, `--field` and `--error` so dark themes keep readable buttons, inputs and errors.
 - Tablet looks live in `JukeboxTheme.kt` (`lookFor`); guest looks are the `html[data-theme]` blocks in `app.css`.
+- Each look only sets the main colors; `colorSchemeFor` fills in the rest (chips, the switch track, and the `surfaceContainer*` slots that dialogs and menus draw on) from the background, text and primary color, so nothing falls back to Material's default lavender. Dialogs use the plain background: the scrim sets them apart, and a darker tint would push the red text buttons below 4.5:1. `ThemeContrastTest` checks both the contrast and that no container slot keeps a Material default.
 - Decoration besides Retro's band is guest CSS only: Neon heading glow, Vinyl and Tiki heading rules, Cassette label-tape heading. The pixel font Neon's spec mentions is not bundled; Orbitron is used throughout.
 
 ## Custom player background
