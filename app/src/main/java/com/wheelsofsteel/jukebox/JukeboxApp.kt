@@ -37,7 +37,7 @@ class JukeboxApp : Application() {
     val networkAddressProvider by lazy { NetworkAddressProvider(this) }
     private val scope = MainScope()
 
-    /** Starts the server and playback services while a session is active and stops them when it ends. */
+    /** Starts the server and playback services while a session is active; when it ends, stops them and wipes the session's data from memory. */
     override fun onCreate() {
         super.onCreate()
         scope.launch {
@@ -50,7 +50,8 @@ class JukeboxApp : Application() {
                 } else {
                     stopService(intent)
                     stopService(playbackIntent)
-                    playbackManager.stop()
+                    playbackManager.stop() // clears now-playing and skip votes
+                    queueManager.clear() // queue and votes; guests go with the Session itself
                 }
             }
         }
