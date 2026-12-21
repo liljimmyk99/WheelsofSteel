@@ -14,6 +14,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.wheelsofsteel.jukebox.JukeboxApp
 import com.wheelsofsteel.jukebox.R
+import com.wheelsofsteel.jukebox.Shared.Model.PlayerPlaylist
 import com.wheelsofsteel.jukebox.Shared.Model.QueueEntry
 import com.wheelsofsteel.jukebox.Shared.Model.SongSource
 import kotlinx.coroutines.CoroutineScope
@@ -34,7 +35,9 @@ import kotlinx.coroutines.launch
  * YouTube songs are not played here (they need the on-screen player), the player just stays empty.
  */
 class PlaybackService : MediaSessionService() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    // Main, not Main.immediate: a collector must not run in the middle of PlaybackManager.advance (queue already
+    // popped, now playing not yet updated), or syncPlayer reloads the old song and the queue skips twice (issue #74).
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var session: MediaSession? = null
     private lateinit var player: ExoPlayer
     private lateinit var manager: PlaybackManager
@@ -86,12 +89,16 @@ class PlaybackService : MediaSessionService() {
         }
         // Keep exactly one item after the current one: the next song, if it is local.
         val next = manager.peekNext()?.takeIf { it.song.source == SongSource.LOCAL && it.song.sourceId.toLongOrNull() != null }
-        val queued = if (player.mediaItemCount > 1) player.getMediaItemAt(1).mediaId else null
-        if (queued != next?.id) {
-            if (player.mediaItemCount > 1) player.removeMediaItems(1, player.mediaItemCount)
-            if (next != null) player.addMediaItem(mediaItem(next))
-        }
+        PlayerPlaylist.keepOnlyNext(playerPlaylist(next), next?.id)
         if (player.playWhenReady != state.isPlaying) player.playWhenReady = state.isPlaying
+    }
+
+    // Lets the pure PlayerPlaylist logic edit the ExoPlayer list; [next] is the only entry it ever adds.
+    private fun playerPlaylist(next: QueueEntry?) = object : PlayerPlaylist.Playlist {
+        override val ids get() = List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId }
+        override val currentIndex get() = player.currentMediaItemIndex
+        override fun remove(from: Int, to: Int) = player.removeMediaItems(from, to)
+        override fun add(id: String) { if (next?.id == id) player.addMediaItem(mediaItem(next)) }
     }
 
     private fun mediaItem(entry: QueueEntry): MediaItem = MediaItem.Builder()
@@ -114,7 +121,9 @@ class PlaybackService : MediaSessionService() {
     private val listener = object : Player.Listener {
         /** The player moved on by itself (or the notification's skip button): tell the manager, which pops the queue. */
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            if (mediaItem != null && mediaItem.mediaId != manager.state.value.entry?.id) {
+            // Only a real move on (song ended, or skip from the notification); our own list edits must not pop the queue.
+            val movedOn = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
+            if (movedOn && mediaItem != null && mediaItem.mediaId != manager.state.value.entry?.id) {
                 manager.advance()
                 syncPlayer() // the queue may have changed since the next song was loaded
             }
