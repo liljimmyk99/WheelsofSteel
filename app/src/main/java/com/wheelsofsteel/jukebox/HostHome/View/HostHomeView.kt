@@ -52,7 +52,7 @@ fun HostHomeView(viewModel: HostHomeViewModel, queueViewModel: HostQueueViewMode
     KeepScreenOn(state.isHosting)
     // Back from system settings (e.g. after turning on the hotspot): pick up the new address.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (state.needsNetwork) viewModel.refreshNetwork() }
-    JukeboxTheme {
+    JukeboxTheme(settingsViewModel.theme.collectAsStateWithLifecycle().value) {
         HostHomeContent(
             state, onStart = viewModel::startJukebox, onEnd = viewModel::endSession,
             nowPlaying = { NowPlayingView(nowPlayingViewModel) },
