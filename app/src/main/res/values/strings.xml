@@ -74,6 +74,15 @@
     <string name="theme_vinyl">Vinyl lounge</string>
     <string name="theme_cassette">Cassette mixtape</string>
     <string name="theme_tiki">Tiki backyard</string>
+    <string name="settings_background">Player background</string>
+    <string name="settings_background_help">Replaces the background of the now playing section on this tablet only. Guests keep the theme.</string>
+    <string name="background_color">Pick a color</string>
+    <string name="background_photo">Pick a photo</string>
+    <string name="background_reset">Reset to theme</string>
+    <string name="background_hue">Hue</string>
+    <string name="background_saturation">Saturation</string>
+    <string name="background_brightness">Brightness</string>
+    <string name="background_use_color">Use this color</string>
     <string name="settings_title">Settings</string>
     <string name="settings_autoplay">Autoplay</string>
     <string name="settings_autoplay_help">When the queue is empty, play songs from this tablet in random order.</string>

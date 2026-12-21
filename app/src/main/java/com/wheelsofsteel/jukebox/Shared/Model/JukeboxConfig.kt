@@ -54,4 +54,7 @@ object JukeboxConfig {
 
     /** Most library songs autoplay holds in its shuffle pool, so a huge library cannot use much memory. */
     const val AUTOPLAY_POOL_MAX = 2000
+
+    /** Strength of the black layer over a custom photo background so white text stays at 4.5:1 or better. [Guess] 0.6, see `Contrast`. */
+    const val IMAGE_DIM_ALPHA = 0.6f
 }

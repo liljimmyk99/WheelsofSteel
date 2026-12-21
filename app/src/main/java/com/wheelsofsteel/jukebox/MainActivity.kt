@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
             .launch(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS, android.Manifest.permission.READ_MEDIA_AUDIO))
         val app = application as JukeboxApp
         setContent {
-            val settingsViewModel = viewModel { HostSettingsViewModel(app.hostSettings, app.queueManager, app.sessionManager) }
+            val settingsViewModel = viewModel { HostSettingsViewModel(app.hostSettings, app.queueManager, app.sessionManager, app.backgroundImages) }
             // Dark themes need light system bar icons, light themes dark ones.
             val dark = settingsViewModel.theme.collectAsStateWithLifecycle().value.isDark
             DisposableEffect(dark) {
@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity() {
             }
             val hostHomeViewModel = viewModel { HostHomeViewModel(app.sessionManager, app.networkAddressProvider::currentIpv4) }
             val hostQueueViewModel = viewModel { HostQueueViewModel(app.queueManager) }
-            val nowPlayingViewModel = viewModel { NowPlayingViewModel(app.playbackManager, app.queueManager) }
+            val nowPlayingViewModel = viewModel { NowPlayingViewModel(app.playbackManager, app.queueManager, app.hostSettings, app.backgroundImages) }
             val guestsViewModel = viewModel { HostGuestsViewModel(app.sessionManager, app.queueManager) }
             HostHomeView(hostHomeViewModel, hostQueueViewModel, nowPlayingViewModel, settingsViewModel, guestsViewModel)
         }

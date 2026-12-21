@@ -14,3 +14,10 @@ The host picks one of six themes (Modern, Retro 1950s, Neon arcade, Vinyl lounge
 - Dark themes (Neon arcade, Vinyl lounge) set `ThemeId.isDark`; `MainActivity` then switches the system bar icons to light. Guest CSS uses `--on-accent`, `--field` and `--error` so dark themes keep readable buttons, inputs and errors.
 - Tablet looks live in `JukeboxTheme.kt` (`lookFor`); guest looks are the `html[data-theme]` blocks in `app.css`.
 - Decoration besides Retro's band is guest CSS only: Neon heading glow, Vinyl and Tiki heading rules, Cassette label-tape heading. The pixel font Neon's spec mentions is not bundled; Orbitron is used throughout.
+
+## Custom player background
+The host can replace the background of the now playing section (the player) with a solid color or a photo; "Reset to theme" brings the theme's own back. Guests do not see it: they keep the theme's colors (the SPEC's open question, answered "no" by the maintainer).
+
+- State: `HostSettings.playerBackground` (`PlayerBackground`: Theme, Solid, Image). `JukeboxApp` saves it in SharedPreferences (`host` file) so it returns next session. The photo is copied by `BackgroundImageStore` into the app's private files because the system photo picker only lends access briefly (so no storage permission is needed); a new photo gets a new `version` so the screen reloads it.
+- Picking: `BackgroundPickerView` (HostSettings): hue/saturation/brightness sliders (no dependency) and `PickVisualMedia`.
+- Drawing: `PlayerBackgroundView` (NowPlaying) draws the color or photo and a dimming layer (`JukeboxConfig.IMAGE_DIM_ALPHA`, a [Guess]) behind the content and switches text and controls to white or black using `Contrast` (WCAG maths, unit-tested to be at least 4.5:1, for photos judged against the brightest possible dimmed pixel). Everything is behind the content, so nothing covers the YouTube player.
