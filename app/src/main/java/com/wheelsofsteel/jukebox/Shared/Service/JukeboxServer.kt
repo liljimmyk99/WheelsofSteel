@@ -4,6 +4,7 @@ import com.wheelsofsteel.jukebox.Shared.Model.AddResult
 import com.wheelsofsteel.jukebox.Shared.Model.AddSongRequest
 import com.wheelsofsteel.jukebox.Shared.Model.ErrorResponse
 import com.wheelsofsteel.jukebox.Shared.Model.FairPlay
+import com.wheelsofsteel.jukebox.Shared.Model.NextUp
 import com.wheelsofsteel.jukebox.Shared.Model.JoinRequest
 import com.wheelsofsteel.jukebox.Shared.Model.JoinResponse
 import com.wheelsofsteel.jukebox.Shared.Model.JoinResult
@@ -253,7 +254,7 @@ private fun queueJson(queue: QueueManager, playback: PlaybackManager?, token: St
     val state = queue.state.value // one snapshot, so order and scores always match
     val items = PlayTimeEstimate.items(Ordering.order(state), state, token, playback?.state?.value?.remainingAt(System.currentTimeMillis()) ?: 0)
     val quota = FairPlay.quota(items, token, queue.fairPlayLimit)
-    return Json { encodeDefaults = true }.encodeToString(QueueUpdate(items, locked = state.locked, myCount = quota.count, limit = quota.limit, slotFreesInMs = quota.slotFreesInMs))
+    return Json { encodeDefaults = true }.encodeToString(QueueUpdate(items, locked = state.locked, myCount = quota.count, limit = quota.limit, slotFreesInMs = quota.slotFreesInMs, mineIsNext = NextUp.isMine(items.map { it.entry }, token)))
 }
 
 /** What one guest sees of the current song: whether it plays, the position right now, and the skip tally with their own vote. The host's notice is not sent. */

@@ -112,7 +112,7 @@ class JukeboxServerTest {
         val token = client.join("AB3K", "Dev").body<JoinResponse>().token
         client.webSocket("/ws?token=$token") {
             assertEquals("""{"type":"session","guests":1}""", (incoming.receive() as Frame.Text).readText())
-            assertEquals("""{"items":[],"type":"queue","locked":false,"myCount":0,"limit":0,"slotFreesInMs":null}""", (incoming.receive() as Frame.Text).readText())
+            assertEquals("""{"items":[],"type":"queue","locked":false,"myCount":0,"limit":0,"slotFreesInMs":null,"mineIsNext":false}""", (incoming.receive() as Frame.Text).readText())
             client.join("AB3K", "Sam")
             assertEquals("""{"type":"session","guests":2}""", withTimeout(2000) { (incoming.receive() as Frame.Text).readText() })
             manager.end()
@@ -250,7 +250,7 @@ class JukeboxServerTest {
             incoming.receive(); incoming.receive() // session + queue
             assertEquals(HttpStatusCode.Created, client.post("/api/queue") { contentType(ContentType.Application.Json); setBody(AddSongRequest(token, song)) }.status)
             val pushed = withTimeout(2000) { (incoming.receive() as Frame.Text).readText() }
-            assertTrue(pushed, pushed.contains("\"myCount\":1") && pushed.contains("\"limit\":1") && pushed.contains("\"slotFreesInMs\":0"))
+            assertTrue(pushed, pushed.contains("\"myCount\":1") && pushed.contains("\"limit\":1") && pushed.contains("\"slotFreesInMs\":0") && pushed.contains("\"mineIsNext\":true"))
             val other = Song(SongSource.LOCAL, "2", "Second", "Band", 1000)
             val refused = client.post("/api/queue") { contentType(ContentType.Application.Json); setBody(AddSongRequest(token, other)) }
             assertEquals(HttpStatusCode.Conflict, refused.status)

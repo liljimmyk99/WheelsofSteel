@@ -41,3 +41,6 @@ The 50-guest cap is enforced at join time (`SessionManager`); a socket needs a v
 
 ## Skip by vote (issue #20)
 `POST /api/skip` body `{token, vote}` (true = vote to skip, false = take it back): 204 on success; 401 `bad_token`; 403 `muted` or `skip_vote_disabled`; 404 `nothing_playing`. The now-playing push is now sent per guest and also carries `skipEnabled`, `skipVotes`, `skipNeeded` and `iVotedSkip`; it is re-sent when votes, guests or the host's skip settings change. Tokens are never sent.
+
+## "Your song is next" (issue #21)
+The per-guest queue push (`QueueUpdate`) has a `mineIsNext` flag from `NextUp.isMine`. The guest page decides when to show the banner or notification; see `guest-web.md`.

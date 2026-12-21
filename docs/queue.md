@@ -36,3 +36,6 @@ Guest page --POST /api/queue--> JukeboxServer --add()--> QueueManager (StateFlow
 - `QueueManager.add` returns `AddResult.LimitReached` (server 409 `limit_reached`) when the guest already has `limit` entries queued. Counting is in the pure `FairPlay` model (by guest token; autoplay entries never count). Turning the limit on or down never removes songs already queued; the guest just cannot add until under the limit.
 - The song that is playing has already left the queue, so it does not count: a slot frees the moment a guest's next song starts. `FairPlay.slotFreesInMs` is therefore the estimated start of the guest's first queued entry (`PlayTimeEstimate`).
 - Each guest's queue push carries `myCount`, `limit`, `slotFreesInMs`; changing the setting re-pushes (`QueueManager.fairPlayLimitChanges`).
+
+## "Your song is next" (issue #21, [Guess])
+`NextUp.isMine(entries, token)` (`Shared/Model/NextUp.kt`) is true when the first entry in play order, the song after the current one, was added by that guest. Autoplay entries and blank tokens never match. `queueJson` puts the result in each guest's `mineIsNext`; tokens are never sent.
