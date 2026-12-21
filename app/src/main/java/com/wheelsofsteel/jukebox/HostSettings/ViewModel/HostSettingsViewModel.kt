@@ -3,7 +3,10 @@ package com.wheelsofsteel.jukebox.HostSettings.ViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
+import android.net.Uri
+import com.wheelsofsteel.jukebox.Shared.Model.PlayerBackground
 import com.wheelsofsteel.jukebox.Shared.Model.ThemeId
+import com.wheelsofsteel.jukebox.Shared.Service.BackgroundImageStore
 import com.wheelsofsteel.jukebox.Shared.Service.HostSettings
 import com.wheelsofsteel.jukebox.Shared.Service.QueueManager
 import com.wheelsofsteel.jukebox.Shared.Service.SessionManager
@@ -13,7 +16,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /** Drives the host's switches: exposes their state and writes changes to [settings]. */
-class HostSettingsViewModel(private val settings: HostSettings, private val queueManager: QueueManager, private val sessionManager: SessionManager) : ViewModel() {
+class HostSettingsViewModel(private val settings: HostSettings, private val queueManager: QueueManager, private val sessionManager: SessionManager, private val images: BackgroundImageStore) : ViewModel() {
     /** Whether autoplay is on, like an `@Published` property. */
     val autoplayEnabled: StateFlow<Boolean> = settings.autoplayEnabled
 
@@ -69,6 +72,20 @@ class HostSettingsViewModel(private val settings: HostSettings, private val queu
 
     /** The host picks a theme; the tablet and all guest phones switch at once. */
     fun setTheme(id: ThemeId) = settings.setTheme(id)
+
+    /** What fills the player background. */
+    val playerBackground: StateFlow<PlayerBackground> = settings.playerBackground
+
+    /** The host picked a solid color (ARGB). */
+    fun setBackgroundColor(argb: Int) = settings.setPlayerBackground(PlayerBackground.Solid(argb))
+
+    /** The host picked a photo: it is copied into the app, then shown. A photo that cannot be read changes nothing. */
+    fun setBackgroundPhoto(uri: Uri) {
+        if (images.import(uri)) settings.setPlayerBackground(PlayerBackground.Image(System.currentTimeMillis()))
+    }
+
+    /** "Reset to theme": back to the theme's own background. */
+    fun resetBackground() = settings.setPlayerBackground(PlayerBackground.Theme)
 
     /** The host flips the autoplay switch. */
     fun setAutoplay(enabled: Boolean) = settings.setAutoplayEnabled(enabled)

@@ -1,12 +1,16 @@
 package com.wheelsofsteel.jukebox.Shared.Service
 
 import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
+import com.wheelsofsteel.jukebox.Shared.Model.PlayerBackground
 import com.wheelsofsteel.jukebox.Shared.Model.ThemeId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** The host's switches. Kept in memory for now (they reset when the app restarts). */
-class HostSettings {
+/** The host's switches. Kept in memory for now (they reset when the app restarts), except the player background, which [onBackgroundChanged] saves. */
+class HostSettings(
+    initialBackground: PlayerBackground = PlayerBackground.Theme,
+    private val onBackgroundChanged: (PlayerBackground) -> Unit = {},
+) {
     private val autoplay = MutableStateFlow(JukeboxConfig.AUTOPLAY_DEFAULT)
 
     /** Play songs from the tablet's library when the queue runs out. */
@@ -14,6 +18,17 @@ class HostSettings {
 
     /** Turns autoplay on or off. */
     fun setAutoplayEnabled(enabled: Boolean) { autoplay.value = enabled }
+
+    private val background = MutableStateFlow(initialBackground)
+
+    /** What fills the player background; guests never see it (they keep the theme's colors). */
+    val playerBackground: StateFlow<PlayerBackground> = background
+
+    /** Sets the player background and saves it for the next session. */
+    fun setPlayerBackground(value: PlayerBackground) {
+        background.value = value
+        onBackgroundChanged(value)
+    }
 
     private val theme = MutableStateFlow(ThemeId.DEFAULT)
 

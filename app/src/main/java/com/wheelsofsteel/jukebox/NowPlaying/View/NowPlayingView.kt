@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -20,21 +21,27 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wheelsofsteel.jukebox.NowPlaying.Model.NowPlayingState
 import com.wheelsofsteel.jukebox.NowPlaying.View.components.AlbumArtView
 import com.wheelsofsteel.jukebox.NowPlaying.View.components.PlaybackControlsView
+import com.wheelsofsteel.jukebox.NowPlaying.View.components.PlayerBackgroundView
 import com.wheelsofsteel.jukebox.NowPlaying.View.components.ProgressBarView
 import com.wheelsofsteel.jukebox.NowPlaying.View.components.UpNextView
 import com.wheelsofsteel.jukebox.NowPlaying.View.components.YouTubePlayerView
 import com.wheelsofsteel.jukebox.NowPlaying.ViewModel.NowPlayingViewModel
 import com.wheelsofsteel.jukebox.R
+import com.wheelsofsteel.jukebox.Shared.Model.PlayerBackground
 import com.wheelsofsteel.jukebox.Shared.Model.SongSource
 
 /** The now playing section: wires [NowPlayingViewModel] state into the stateless [NowPlayingContent]. */
 @Composable
 fun NowPlayingView(viewModel: NowPlayingViewModel, modifier: Modifier = Modifier) {
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.appStopped() }
-    NowPlayingContent(
-        viewModel.state.collectAsStateWithLifecycle().value, viewModel::dismissNotice,
-        viewModel::youTubeState, viewModel::youTubeEnded, viewModel::youTubeFailed, viewModel::togglePlay, viewModel::skip, modifier,
-    )
+    val background = viewModel.background.collectAsStateWithLifecycle().value
+    val image = if (background is PlayerBackground.Image) remember(background) { viewModel.backgroundImage() } else null
+    PlayerBackgroundView(background, image, modifier) {
+        NowPlayingContent(
+            viewModel.state.collectAsStateWithLifecycle().value, viewModel::dismissNotice,
+            viewModel::youTubeState, viewModel::youTubeEnded, viewModel::youTubeFailed, viewModel::togglePlay, viewModel::skip,
+        )
+    }
 }
 
 /** Stateless layout: album art, title, artist, progress, pause and skip, the next songs, and the host notice if there is one. */

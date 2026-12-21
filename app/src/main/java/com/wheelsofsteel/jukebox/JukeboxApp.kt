@@ -2,6 +2,8 @@ package com.wheelsofsteel.jukebox
 
 import android.app.Application
 import android.content.Intent
+import com.wheelsofsteel.jukebox.Shared.Model.PlayerBackground
+import com.wheelsofsteel.jukebox.Shared.Service.BackgroundImageStore
 import com.wheelsofsteel.jukebox.Shared.Service.HostSettings
 import com.wheelsofsteel.jukebox.Shared.Service.JukeboxForegroundService
 import com.wheelsofsteel.jukebox.Shared.Service.LocalMusicSource
@@ -21,9 +23,13 @@ import kotlinx.coroutines.launch
 /** Application object; holds the app-wide services so the UI and the web server share one session. */
 class JukeboxApp : Application() {
     val sessionManager = SessionManager()
-    val hostSettings = HostSettings()
-    val queueManager = QueueManager(settings = hostSettings)
-    val playbackManager = PlaybackManager(queueManager, hostSettings)
+    private val prefs by lazy { getSharedPreferences("host", MODE_PRIVATE) }
+    val backgroundImages by lazy { BackgroundImageStore(this) }
+    val hostSettings by lazy {
+        HostSettings(PlayerBackground.decode(prefs.getString(BACKGROUND_KEY, null))) { prefs.edit().putString(BACKGROUND_KEY, it.encode()).apply() }
+    }
+    val queueManager by lazy { QueueManager(settings = hostSettings) }
+    val playbackManager by lazy { PlaybackManager(queueManager, hostSettings) }
     val localMusicSource by lazy { LocalMusicSource(MediaStoreLibraryReader(this)) }
     val musicSources by lazy { MusicSourceRegistry(listOf(localMusicSource)) } // search is local only; YouTube is by pasted link
     /** Resolves pasted YouTube links; null when the build has no API key (local music still works). */
@@ -49,4 +55,6 @@ class JukeboxApp : Application() {
             }
         }
     }
+
+    private companion object { const val BACKGROUND_KEY = "player_background" }
 }

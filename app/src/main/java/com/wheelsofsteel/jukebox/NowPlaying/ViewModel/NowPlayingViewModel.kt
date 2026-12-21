@@ -3,6 +3,9 @@ package com.wheelsofsteel.jukebox.NowPlaying.ViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wheelsofsteel.jukebox.NowPlaying.Model.NowPlayingState
+import com.wheelsofsteel.jukebox.Shared.Model.PlayerBackground
+import com.wheelsofsteel.jukebox.Shared.Service.BackgroundImageStore
+import com.wheelsofsteel.jukebox.Shared.Service.HostSettings
 import com.wheelsofsteel.jukebox.Shared.Service.PlaybackManager
 import com.wheelsofsteel.jukebox.Shared.Service.QueueManager
 import kotlinx.coroutines.delay
@@ -16,6 +19,8 @@ import kotlinx.coroutines.flow.stateIn
 class NowPlayingViewModel(
     private val playbackManager: PlaybackManager,
     queueManager: QueueManager,
+    settings: HostSettings,
+    private val images: BackgroundImageStore,
     now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
     /** A tick every second, only collected while the screen is visible (see [SharingStarted.WhileSubscribed]). */
@@ -25,6 +30,12 @@ class NowPlayingViewModel(
     val state: StateFlow<NowPlayingState> = combine(playbackManager.state, queueManager.state, ticks) { playing, queue, _ ->
         NowPlayingState.from(playing, queue, now())
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), NowPlayingState())
+
+    /** What fills the player background. */
+    val background: StateFlow<PlayerBackground> = settings.playerBackground
+
+    /** The saved photo for [PlayerBackground.Image], or null; the view asks again whenever the photo's version changes. */
+    fun backgroundImage() = images.load()
 
     /** The YouTube player says it is playing or paused at [positionMs]; keeps the manager in step. */
     fun youTubeState(playing: Boolean, positionMs: Long) {
