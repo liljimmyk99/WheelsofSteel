@@ -57,8 +57,8 @@ fun NowPlayingView(viewModel: NowPlayingViewModel, modifier: Modifier = Modifier
 fun NowPlayingContent(
     state: NowPlayingState,
     onDismissNotice: () -> Unit,
-    onYouTubeState: (Boolean, Long) -> Unit,
-    onYouTubeEnded: () -> Unit,
+    onYouTubeState: (entryId: String, playing: Boolean, positionMs: Long) -> Unit,
+    onYouTubeEnded: (entryId: String) -> Unit,
     onYouTubeFailed: (entryId: String, notice: String) -> Unit,
     onTogglePlay: () -> Unit,
     onSkip: () -> Unit,
@@ -86,7 +86,13 @@ fun NowPlayingContent(
                 } else {
                     // YouTube songs play in the official player; nothing is drawn over it, the title and progress sit below.
                     if (state.source == SongSource.YOUTUBE) {
-                        key(state.entryId) { YouTubePlayerView(state.sourceId, state.isPlaying, onYouTubeState, onYouTubeEnded, { onYouTubeFailed(state.entryId, it) }) }
+                        key(state.entryId) { YouTubePlayerView(
+                            state.sourceId, state.isPlaying,
+                            // Each report names its song, so a late one from a closing player is ignored (issue #76).
+                            { playing, positionMs -> onYouTubeState(state.entryId, playing, positionMs) },
+                            { onYouTubeEnded(state.entryId) },
+                            { onYouTubeFailed(state.entryId, it) },
+                        ) }
                     } else {
                         AlbumArtView(state.sourceId, state.title)
                     }

@@ -203,4 +203,39 @@ class PlaybackManagerTest {
         playback.setPlaying(true)
         assertTrue(playback.state.value.isPlaying)
     }
+
+    @Test fun lateYouTubeReportsForAnOldSongAreIgnored() {
+        queue.add(Song(SongSource.YOUTUBE, "yt", "Video", "Channel", 60_000), "tok", "Dev")
+        add("1"); add("2")
+        val video = playback.advance()!!
+        assertTrue(playback.state.value.isPlaying)
+        playback.youTubeState(video.id, playing = true, positionMs = 5_000)
+        assertEquals(5_000, playback.state.value.positionMs)
+        playback.skip() // song 1 starts; the video's player is still closing
+        playback.youTubeState(video.id, playing = false, positionMs = 6_000)
+        assertTrue("a closing YouTube player must not pause the next song", playback.state.value.isPlaying)
+        playback.songEnded(video.id)
+        assertEquals("1", playback.state.value.entry?.song?.sourceId) // no second skip
+        assertEquals(listOf("2"), queue.entries.map { it.song.sourceId })
+    }
+
+    @Test fun youTubeReportsForTheCurrentSongStillApply() {
+        queue.add(Song(SongSource.YOUTUBE, "yt", "Video", "Channel", 60_000), "tok", "Dev")
+        add("1")
+        val video = playback.advance()!!
+        playback.youTubeState(video.id, playing = false, positionMs = 7_000)
+        assertFalse(playback.state.value.isPlaying)
+        playback.songEnded(video.id)
+        assertEquals("1", playback.state.value.entry?.song?.sourceId)
+    }
+
+    @Test fun emptyingTheLocalPlayerIsNotASongEnding() {
+        add("1")
+        queue.add(Song(SongSource.YOUTUBE, "yt", "Video", "Channel", 60_000), "tok", "Dev")
+        val local = playback.advance()!!
+        playback.skip() // the YouTube song starts; the service empties the local player, which reports ENDED with no item
+        playback.songEnded(null)
+        playback.songEnded(local.id)
+        assertEquals("yt", playback.state.value.entry?.song?.sourceId)
+    }
 }
