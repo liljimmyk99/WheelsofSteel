@@ -44,6 +44,7 @@ import com.wheelsofsteel.jukebox.NowPlaying.View.NowPlayingView
 import com.wheelsofsteel.jukebox.NowPlaying.ViewModel.NowPlayingViewModel
 import com.wheelsofsteel.jukebox.R
 import com.wheelsofsteel.jukebox.Shared.View.JukeboxTheme
+import com.wheelsofsteel.jukebox.Shared.View.THEME_TRIM_HEIGHT
 import com.wheelsofsteel.jukebox.Shared.View.themeTrim
 
 /** Host landing screen: wires [HostHomeViewModel] state into the stateless [HostHomeContent]. */
@@ -95,7 +96,7 @@ fun HostHomeContent(
                 }
             }
         } else {
-            BoxWithConstraints(Modifier.safeDrawingPadding()) {
+            BoxWithConstraints(Modifier.safeDrawingPadding().padding(top = THEME_TRIM_HEIGHT)) {
                 if (maxWidth >= TWO_COLUMN_MIN_WIDTH) {
                     Row(Modifier.fillMaxSize().padding(32.dp), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
                         Box(Modifier.weight(1.2f).fillMaxHeight(), contentAlignment = Alignment.Center) {
