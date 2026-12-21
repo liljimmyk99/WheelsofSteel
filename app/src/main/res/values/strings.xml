@@ -6,12 +6,15 @@
     <string name="end_session">End session</string>
     <string name="room_code_label">Room code</string>
     <string name="qr_description">QR code to join the jukebox with room code %1$s</string>
+    <string name="qr_enlarge">Show larger</string>
+    <string name="qr_close">Close</string>
     <string name="join_address_label">Can\'t scan? Open this in a browser and enter the code</string>
     <string name="no_network_title">No Wi-Fi or hotspot</string>
     <string name="no_network_body">Guests join over the same network as this tablet. Connect to Wi-Fi, or turn on this tablet\'s hotspot and have guests connect to it. Internet is only needed for YouTube songs.</string>
     <string name="open_hotspot_settings">Open hotspot settings</string>
     <string name="notification_channel">Jukebox server</string>
     <string name="notification_title">Jukebox is hosting a session</string>
+    <string name="tab_join">Join</string>
     <string name="queue_title">Queue</string>
     <string name="queue_order_by_votes">Order by votes (ties go to who was first)</string>
     <string name="queue_empty">Nothing queued yet. Guests can add songs from their phones.</string>
