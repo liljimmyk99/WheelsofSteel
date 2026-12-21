@@ -5,7 +5,7 @@ import com.wheelsofsteel.jukebox.Shared.Model.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Songs stored on the host tablet. Guests can search and browse them; playback arrives in M3. */
+/** Songs stored on the host tablet. Guests can search and browse them; they play through `PlaybackService`. */
 class LocalMusicSource(private val reader: LibraryReader) : BrowsableSource {
     override suspend fun search(query: String): List<Song> =
         withContext(Dispatchers.IO) { reader.query(query, 0, JukeboxConfig.SEARCH_LIMIT).map(::tidy) }

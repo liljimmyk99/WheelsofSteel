@@ -7,6 +7,8 @@ import com.wheelsofsteel.jukebox.Shared.Service.LocalMusicSource
 import com.wheelsofsteel.jukebox.Shared.Service.MediaStoreLibraryReader
 import com.wheelsofsteel.jukebox.Shared.Service.MusicSourceRegistry
 import com.wheelsofsteel.jukebox.Shared.Service.NetworkAddressProvider
+import com.wheelsofsteel.jukebox.Shared.Service.PlaybackManager
+import com.wheelsofsteel.jukebox.Shared.Service.PlaybackService
 import com.wheelsofsteel.jukebox.Shared.Service.QueueManager
 import com.wheelsofsteel.jukebox.Shared.Service.YouTubeLinkResolver
 import com.wheelsofsteel.jukebox.Shared.Service.SessionManager
@@ -19,6 +21,7 @@ import kotlinx.coroutines.launch
 class JukeboxApp : Application() {
     val sessionManager = SessionManager()
     val queueManager = QueueManager()
+    val playbackManager = PlaybackManager(queueManager)
     val localMusicSource by lazy { LocalMusicSource(MediaStoreLibraryReader(this)) }
     val musicSources by lazy { MusicSourceRegistry(listOf(localMusicSource)) } // search is local only; YouTube is by pasted link
     /** Resolves pasted YouTube links; null when the build has no API key (local music still works). */
@@ -26,13 +29,21 @@ class JukeboxApp : Application() {
     val networkAddressProvider by lazy { NetworkAddressProvider(this) }
     private val scope = MainScope()
 
-    /** Starts the server service while a session is active and stops it when the session ends. */
+    /** Starts the server and playback services while a session is active and stops them when it ends. */
     override fun onCreate() {
         super.onCreate()
         scope.launch {
             sessionManager.session.map { it != null }.distinctUntilChanged().collect { active ->
                 val intent = Intent(this@JukeboxApp, JukeboxForegroundService::class.java)
-                if (active) startForegroundService(intent) else stopService(intent)
+                val playbackIntent = Intent(this@JukeboxApp, PlaybackService::class.java)
+                if (active) {
+                    startForegroundService(intent)
+                    startService(playbackIntent) // Media3 promotes it to foreground once music plays
+                } else {
+                    stopService(intent)
+                    stopService(playbackIntent)
+                    playbackManager.stop()
+                }
             }
         }
     }

@@ -86,6 +86,13 @@ class QueueManager(
         return true
     }
 
+    /** The entry that plays next (head of the shown order), or null if the queue is empty. */
+    fun peekNext(): QueueEntry? = entries.firstOrNull()
+
+    /** Takes the next entry out of the queue to play it; its votes go with it. Null if the queue is empty. */
+    @Synchronized
+    fun popNext(): QueueEntry? = peekNext()?.also { remove(it.id) }
+
     /** Empties the queue and votes (the session ended). The mode goes back to the default. */
     @Synchronized
     fun clear() {
