@@ -17,8 +17,8 @@
   --accent: #c03a24;
   --line: #1b1a19; /* controls keep this strong border: WCAG 1.4.11 needs 3:1 on input edges */
   --hairline: rgba(27, 26, 25, 0.16); /* decorative separators and cards */
-  --on-accent: #fff; /* text on accent-colored buttons */
-  --field: #fff; /* input background */
+  --on-accent: #ffffff; /* text on accent-colored buttons */
+  --field: #ffffff; /* input background */
   --error: #8f2514;
   --display: "Space Grotesk", system-ui, sans-serif;
   --body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -112,7 +112,7 @@ input {
   border: 2px solid var(--line);
   border-radius: 0.5rem;
 }
-#code { font-family: ui-monospace, Menlo, monospace; font-size: 1.75rem; letter-spacing: 0.4em; text-transform: uppercase; }
+#code { font-family: ui-monospace, Menlo, monospace; font-size: 1.75rem; letter-spacing: 0.25em; /* narrower so 4 characters fit at 200% text zoom on a phone */ text-transform: uppercase; }
 button {
   width: 100%;
   min-height: 3.5rem;
@@ -145,8 +145,10 @@ button.secondary { margin-top: 1rem; color: var(--ink); background: transparent;
 .now p { margin: 0; }
 .now-title { font-size: 1.25rem; font-weight: 600; overflow-wrap: anywhere; }
 .now .meta { font-size: 0.875rem; }
-.now progress { display: block; width: 100%; height: 0.75rem; margin: 0.5rem 0 0.25rem; accent-color: var(--accent); }
-.banner { padding: 0.75rem 1rem; font-weight: 600; border: 2px solid var(--accent); border-radius: 0.75rem; }
+.now progress { display: block; width: 100%; height: 0.75rem; margin: 0.5rem 0 0.25rem; accent-color: var(--line); } /* --line passes 3:1 on the page in every theme; Cassette's yellow accent does not */
+.banner { padding: 0.75rem 1rem; font-weight: 600; border: 2px solid var(--line); border-radius: 0.75rem; }
 .check { display: flex; align-items: center; gap: 0.75rem; min-height: 3rem; margin: 0.5rem 0; }
 .check input { width: 1.5rem; height: 1.5rem; margin: 0; }
 [hidden] { display: none; }
+/* Keep keyboard users oriented on long lists: nothing animates here, and smooth scrolling is off for people who asked for less motion (WCAG 2.3.3). */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

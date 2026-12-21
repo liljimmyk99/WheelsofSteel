@@ -44,15 +44,15 @@
         <input id="search" type="search" autocomplete="off" placeholder="Song, artist or YouTube link">
       </form>
       <p id="search-note" class="note" aria-live="polite"></p>
-      <ul id="results" class="songs"></ul>
+      <ul id="results" class="songs" aria-label="Search results"></ul>
 
       <button id="browse" type="button" class="secondary">Browse the tablet's music</button>
-      <ul id="library" class="songs"></ul>
+      <ul id="library" class="songs" aria-label="Songs on the tablet"></ul>
       <button id="more" type="button" class="secondary" hidden>Show more</button>
 
       <h2>Queue</h2>
-      <p id="queue-empty" class="note">Nothing queued yet. Search for a song to add the first one.</p>
-      <ol id="queue" class="songs"></ol>
+      <p id="queue-empty" class="note" aria-live="polite">Nothing queued yet. Search for a song to add the first one.</p>
+      <ol id="queue" class="songs" aria-label="Queue" aria-live="polite"></ol>
     </section>
 
     <section id="kicked-view" hidden>
