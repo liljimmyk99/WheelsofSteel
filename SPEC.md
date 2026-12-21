@@ -17,14 +17,14 @@ V1 plays from YouTube and from the host phone’s own music files, and the two b
 
 |  | YouTube | Host tablet files |
 | --- | --- | --- |
-| What guests can pick | Any public YouTube video, searched through the YouTube Data API | Every song in the host’s on-device library (MP3, AAC, FLAC, etc.), browsable and searchable by guests (client requirement) |
+| What guests can pick | Any YouTube video that can play in the embedded player, added by pasting its link (no YouTube search); the app looks up the title and length through the YouTube Data API | Every song in the host’s on-device library (MP3, AAC, FLAC, etc.), browsable and searchable by guests (client requirement) |
 | How it plays | In the official YouTube embedded player, visible on the host screen, at least 200 x 200 px, nothing drawn over it ([Required Minimum Functionality](https://developers.google.com/youtube/terms/required-minimum-functionality)) | Android media player with a background service and lock screen controls |
 | Background or screen-off play | Not allowed, and accepted for v1 (confirmed): the policies ban playing from a background player and separating audio from video ([Developer Policies](https://developers.google.com/youtube/terms/developer-policies), III.I.7 to 9) | Allowed |
 | Downloads or caching | Not allowed (III.E.1.a) | Not needed |
 | Accounts | No guest accounts, but every guest must enter a display name, shown on each song they add; API key on our side | None; the host grants music-file access on first launch (Read media audio permission), which also lets guests browse the library |
-| Main risk | Daily API quota on search; policy review by YouTube | Small library; only the host’s own songs |
+| Main risk | Policy review by YouTube; a link only works if the video allows embedding | Small library; only the host’s own songs |
 
-**YouTube Music:** it has no public playback or search API as far as I can find, so v1 searches regular YouTube, which carries most official music videos and “topic” audio tracks. **\[Guess\]** that this is good enough for guests.
+**YouTube Music:** it has no public playback or search API as far as I can find, so v1 accepts regular YouTube links, which cover most official music videos and “topic” audio tracks. Guests find the song on YouTube themselves and paste the link; the app does not search YouTube **(confirmed)**.
 
 **Mixing sources:** one queue holds songs from both sources. When a YouTube song is up, the host screen switches to the video player; when a local song is up, the now playing screen shows album art. **\[Guess\]**
 
@@ -134,7 +134,7 @@ Ten stories cover the v1 must-haves; each lists the checks that prove it works.
 6. As a guest, I want to join without installing an app or creating an account.
    - Scanning the QR opens a web page; a display name is required (no account) and puts me in the session in under 30 seconds. My name shows on every song I add.
 7. As a guest, I want to search for a song and add it to the queue.
-   - Results appear as I type; adding shows the song in the queue with my name and an estimated play time.
+   - Results from the tablet’s music appear as I type, and I can paste a YouTube link to add that video; adding shows the song in the queue with my name and an estimated play time.
    - If I’m at my song limit, I see how many songs I have queued and when a slot frees up.
 8. As a guest, I want to upvote songs I like so the room’s favorites play sooner.
    - One vote per guest per song; I can change or remove my vote. When the host has vote ordering on, the queue reorders live.
