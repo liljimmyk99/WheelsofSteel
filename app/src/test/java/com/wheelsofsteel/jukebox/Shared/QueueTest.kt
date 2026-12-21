@@ -92,6 +92,20 @@ class QueueTest {
         assertEquals(com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig.FAIR_PLAY_MAX_LIMIT, settings.maxSongsPerGuest.value)
     }
 
+    @Test fun hostAddSkipsLockAndFairPlayButNotOtherChecks() {
+        val settings = com.wheelsofsteel.jukebox.Shared.Service.HostSettings()
+        val q = QueueManager(settings = settings)
+        settings.setFairPlayEnabled(true)
+        settings.setMaxSongsPerGuest(1)
+        q.setLocked(true)
+        assertTrue(q.add(song("1"), "", "Host", byHost = true) is AddResult.Added)
+        assertTrue(q.add(song("2"), "", "Host", byHost = true) is AddResult.Added)
+        assertEquals(AddResult.Locked, q.add(song("3"), "g", "Guest"))
+        assertEquals(AddResult.Duplicate, q.add(song("1"), "", "Host", byHost = true))
+        settings.setExplicitFilterEnabled(true)
+        assertEquals(AddResult.Explicit, q.add(song("4").copy(explicit = true), "", "Host", byHost = true))
+    }
+
     @Test fun removeByTokenDropsTheirSongsAndVotes() {
         queue.add(song("1"), "gone", "Gone")
         queue.add(song("2"), "stay", "Stay")

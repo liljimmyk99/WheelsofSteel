@@ -16,6 +16,9 @@ object JukeboxConfig {
     /** Most songs the queue holds, so a runaway guest cannot grow it forever. [Guess] */
     const val MAX_QUEUE_SIZE = 200
 
+    /** Name shown on songs the host adds from the tablet. [Guess] "Host". */
+    const val HOST_NAME = "Host"
+
     /** Longest title or artist accepted from a guest's add request. */
     const val MAX_TEXT_LENGTH = 200
 

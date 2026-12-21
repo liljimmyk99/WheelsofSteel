@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             val hostHomeViewModel = viewModel { HostHomeViewModel(app.sessionManager, app.networkAddressProvider::currentIpv4) }
-            val hostQueueViewModel = viewModel { HostQueueViewModel(app.queueManager) }
+            val hostQueueViewModel = viewModel { HostQueueViewModel(app.queueManager, app.musicSources, app.youTubeLinks) }
             val nowPlayingViewModel = viewModel { NowPlayingViewModel(app.playbackManager, app.queueManager, app.hostSettings, app.backgroundImages) }
             val guestsViewModel = viewModel { HostGuestsViewModel(app.sessionManager, app.queueManager) }
             HostHomeView(hostHomeViewModel, hostQueueViewModel, nowPlayingViewModel, settingsViewModel, guestsViewModel)

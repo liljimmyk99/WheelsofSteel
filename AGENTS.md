@@ -4,7 +4,7 @@ Guidance for AI coding agents working on Jukebox. [SPEC.md](SPEC.md) is the sour
 
 ## What this is
 
-An Android tablet app that acts as a shared party jukebox. The host runs the app; guests join with no app or account by opening a web page served by the tablet over the same Wi-Fi. Guests add songs and vote; the host controls playback. It is a real client product, not a demo: favour reliability over cleverness.
+An Android tablet app that acts as a shared party jukebox. The host runs the app; guests join with no app or account by opening a web page served by the tablet over the same Wi-Fi. Guests add songs and vote; the host can add songs from the tablet too and controls playback. It is a real client product, not a demo: favour reliability over cleverness.
 
 ## Architecture (assumed; confirm before diverging)
 
