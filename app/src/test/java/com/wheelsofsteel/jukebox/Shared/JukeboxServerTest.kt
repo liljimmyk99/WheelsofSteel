@@ -4,6 +4,11 @@ import com.wheelsofsteel.jukebox.Shared.Model.ErrorResponse
 import com.wheelsofsteel.jukebox.Shared.Model.JoinRequest
 import com.wheelsofsteel.jukebox.Shared.Model.JoinResponse
 import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
+import com.wheelsofsteel.jukebox.Shared.Model.SearchResponse
+import com.wheelsofsteel.jukebox.Shared.Model.Song
+import com.wheelsofsteel.jukebox.Shared.Model.SongSource
+import com.wheelsofsteel.jukebox.Shared.Service.MusicSource
+import com.wheelsofsteel.jukebox.Shared.Service.MusicSourceRegistry
 import com.wheelsofsteel.jukebox.Shared.Service.SessionManager
 import com.wheelsofsteel.jukebox.Shared.Service.jukeboxModule
 import io.ktor.client.HttpClient
@@ -32,11 +37,13 @@ import org.junit.Test
 
 class JukeboxServerTest {
     private val manager = SessionManager(newCode = { "AB3K" })
+    private val song = Song(SongSource.LOCAL, "1", "Hey", "Band", 1000)
+    private val source = object : MusicSource { override suspend fun search(query: String) = listOf(song) }
     private val assets = mapOf("guest/index.html" to "<html>hi</html>", "guest/app.css" to "body{}")
 
     private fun server(block: suspend ApplicationTestBuilder.(HttpClient) -> Unit) = runBlocking {
         testApplication {
-            application { jukeboxModule(manager) { path -> assets[path]?.byteInputStream() } }
+            application { jukeboxModule(manager, MusicSourceRegistry(listOf(source))) { path -> assets[path]?.byteInputStream() } }
             val client = createClient {
                 install(ContentNegotiation) { json() }
                 install(WebSockets)
@@ -111,5 +118,12 @@ class JukeboxServerTest {
         client.join("AB3K", "the fiftieth")
         jobs.forEach { it.join() }
         assertEquals(tokens.size, received.get())
+    }
+
+    @Test fun searchNeedsAValidTokenAndReturnsSongs() = server { client ->
+        manager.start()
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/search?q=hey").status)
+        val token = client.join("AB3K", "Dev").body<JoinResponse>().token
+        assertEquals(listOf(song), client.get("/api/search?q=hey&token=$token").body<SearchResponse>().songs)
     }
 }

@@ -13,3 +13,6 @@ import kotlinx.serialization.Serializable
 
 /** Pushed to every connected guest when the session changes. [type] is `session` or `ended`. */
 @Serializable data class SessionUpdate(val type: String, val guests: Int = 0)
+
+/** Body of `GET /api/search`: matching [songs] from every source; [failed] is true if a source could not be reached. */
+@Serializable data class SearchResponse(val songs: List<Song>, val failed: Boolean = false)

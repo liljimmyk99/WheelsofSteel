@@ -14,6 +14,7 @@ Guest phone --HTTP/WebSocket--> JukeboxServer
 ```
 - `JukeboxApp` watches `SessionManager.session`. A session starting launches `JukeboxForegroundService` (so the server survives screen lock); the session ending stops it.
 - `JukeboxServer` (`Shared/Service`) is Ktor CIO. Routes live in `jukeboxModule` so tests can mount them without a socket.
+- `MusicSourceRegistry` (`Shared/Service`) fans a search out to every `MusicSource` (interface in the same folder) and merges results; one failing source is skipped and flagged. Sources are added in later PRs (local files, YouTube); until then it is empty.
 - `GuestHub` keeps the open WebSockets and broadcasts to them.
 
 ## Endpoints
@@ -21,6 +22,7 @@ Guest phone --HTTP/WebSocket--> JukeboxServer
 | --- | --- |
 | `GET /` and `/<file>` | Guest web app from `app/src/main/assets/guest/` (404 for unknown files and any path containing `..`). |
 | `POST /api/join` | Body `{code, name}`. 200 `{token, name}`; errors `{error}`: 410 `no_session`, 404 `wrong_code`, 400 `invalid_name`, 409 `full`. |
+| `GET /api/search?q=&token=` | Searches every music source. 200 `{songs:[Song], failed}`; `failed` is true if a source (e.g. YouTube offline) could not be reached. 401 `bad_token` without a valid guest token. |
 | `GET /ws?token=` | WebSocket for joined guests. Pushes `{"type":"session","guests":N}` on every change and `{"type":"ended"}` (then closes) when the session ends. A bad token is closed with a policy-violation code. |
 
 The 50-guest cap is enforced at join time (`SessionManager`); a socket needs a valid token, so sockets can never exceed it. Pushes are sent straight from the change, well inside the 2 s target.
