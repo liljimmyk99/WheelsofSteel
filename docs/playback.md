@@ -52,3 +52,6 @@ Not covered by unit tests (needs a device): rendering, autoplay in the WebView, 
 - A song's id comes from a guest's request, so playback checks it where it is used: a local song needs a numeric MediaStore id, a YouTube song an 11-character id; otherwise it is skipped with a notice. Song lengths must be above 0.
 - `PlaybackManager.fail(entryId, notice)` only acts if that song is still the current one, so late or duplicate failure reports cannot skip the next song.
 - `PlaybackService` re-syncs the player on queue changes too, so the preloaded "next" song always matches the queue. Only this app and system controllers (notification, lock screen) may control the media session.
+
+## Host controls (issue #17)
+`PlaybackControlsView` (`NowPlaying/View/components`) shows Pause/Resume and Skip under the progress bar. `NowPlayingViewModel.togglePlay` calls `PlaybackManager.setPlaying`; `skip` calls `PlaybackManager.skip()` (= `advance()`), which updates the state at once. The players and guests follow the state, so a skip does not wait on any network call. Not unit-tested: how fast Media3 and the YouTube view react on a device.

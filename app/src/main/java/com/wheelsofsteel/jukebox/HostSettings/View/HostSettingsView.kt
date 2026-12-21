@@ -23,7 +23,8 @@ import com.wheelsofsteel.jukebox.R
 fun HostSettingsView(viewModel: HostSettingsViewModel, modifier: Modifier = Modifier) {
     HostSettingsContent(
         viewModel.autoplayEnabled.collectAsStateWithLifecycle().value, viewModel::setAutoplay,
-        viewModel.explicitFilterEnabled.collectAsStateWithLifecycle().value, viewModel::setExplicitFilter, modifier,
+        viewModel.explicitFilterEnabled.collectAsStateWithLifecycle().value, viewModel::setExplicitFilter,
+        viewModel.queueLocked.collectAsStateWithLifecycle().value, viewModel::setQueueLocked, modifier,
     )
 }
 
@@ -34,11 +35,14 @@ fun HostSettingsContent(
     onAutoplay: (Boolean) -> Unit,
     explicitFilter: Boolean,
     onExplicitFilter: (Boolean) -> Unit,
+    queueLocked: Boolean,
+    onQueueLocked: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall)
         SwitchRowView(stringResource(R.string.settings_autoplay), stringResource(R.string.settings_autoplay_help), autoplay, onAutoplay)
         SwitchRowView(stringResource(R.string.settings_explicit), stringResource(R.string.settings_explicit_help), explicitFilter, onExplicitFilter)
+        SwitchRowView(stringResource(R.string.settings_lock), stringResource(R.string.settings_lock_help), queueLocked, onQueueLocked)
     }
 }

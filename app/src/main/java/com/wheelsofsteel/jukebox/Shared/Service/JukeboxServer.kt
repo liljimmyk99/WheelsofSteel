@@ -142,6 +142,7 @@ fun Application.jukeboxModule(
                 AddResult.Duplicate -> call.respond(HttpStatusCode.Conflict, ErrorResponse("duplicate"))
                 AddResult.QueueFull -> call.respond(HttpStatusCode.Conflict, ErrorResponse("queue_full"))
                 AddResult.Explicit -> call.respond(HttpStatusCode.UnprocessableEntity, ErrorResponse("explicit"))
+                AddResult.Locked -> call.respond(HttpStatusCode.Locked, ErrorResponse("queue_locked"))
             }
         }
 
@@ -220,7 +221,7 @@ fun Application.jukeboxModule(
 /** The queue as one guest sees it: play order, estimates, scores and that guest's own votes. */
 private fun queueJson(queue: QueueManager, playback: PlaybackManager?, token: String): String {
     val state = queue.state.value // one snapshot, so order and scores always match
-    return Json { encodeDefaults = true }.encodeToString(QueueUpdate(PlayTimeEstimate.items(Ordering.order(state), state, token, playback?.state?.value?.remainingAt(System.currentTimeMillis()) ?: 0)))
+    return Json { encodeDefaults = true }.encodeToString(QueueUpdate(PlayTimeEstimate.items(Ordering.order(state), state, token, playback?.state?.value?.remainingAt(System.currentTimeMillis()) ?: 0), locked = state.locked))
 }
 
 /** What guests see of [state]: the song, whether it plays, and the position right now. The host's notice is not sent. */

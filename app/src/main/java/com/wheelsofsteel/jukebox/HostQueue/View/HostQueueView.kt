@@ -24,12 +24,12 @@ import com.wheelsofsteel.jukebox.Shared.Model.OrderMode
 @Composable
 fun HostQueueView(viewModel: HostQueueViewModel, modifier: Modifier = Modifier) {
     val state = viewModel.state.collectAsStateWithLifecycle().value
-    HostQueueContent(state, viewModel::setByVotes, viewModel::move, modifier)
+    HostQueueContent(state, viewModel::setByVotes, viewModel::move, viewModel::remove, viewModel::pinToNext, modifier)
 }
 
 /** Stateless layout: title, the order-by-votes switch, and the rows. State goes down, events go up. */
 @Composable
-fun HostQueueContent(state: HostQueueState, onByVotes: (Boolean) -> Unit, onMove: (String, Int) -> Unit, modifier: Modifier = Modifier) {
+fun HostQueueContent(state: HostQueueState, onByVotes: (Boolean) -> Unit, onMove: (String, Int) -> Unit, onRemove: (String) -> Unit, onPinToNext: (String) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.queue_title), style = MaterialTheme.typography.headlineSmall)
         Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -40,7 +40,7 @@ fun HostQueueContent(state: HostQueueState, onByVotes: (Boolean) -> Unit, onMove
             Text(stringResource(R.string.queue_empty), style = MaterialTheme.typography.bodyLarge)
         } else {
             state.items.forEachIndexed { index, item ->
-                QueueRowView(item, index, state.items.lastIndex, onMove = { onMove(item.id, it) })
+                QueueRowView(item, index, state.items.lastIndex, onMove = { onMove(item.id, it) }, onRemove = { onRemove(item.id) }, onPinToNext = { onPinToNext(item.id) })
             }
         }
     }

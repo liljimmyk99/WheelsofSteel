@@ -35,15 +35,17 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * One queue row: drag handle, title and who added it, score, and up/down buttons.
+ * One queue row: drag handle, title and who added it, score, and up/down buttons, and below the title the host's "Play next" and "Remove" buttons.
  * Dragging is not the only way to reorder (WCAG 2.5.7): the buttons do the same. [onMove] gets the new index.
  */
 @Composable
-fun QueueRowView(item: HostQueueItem, index: Int, lastIndex: Int, onMove: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun QueueRowView(item: HostQueueItem, index: Int, lastIndex: Int, onMove: (Int) -> Unit, onRemove: () -> Unit, onPinToNext: () -> Unit, modifier: Modifier = Modifier) {
     var dragOffset by remember { mutableFloatStateOf(0f) }
     var rowHeight by remember { mutableIntStateOf(1) }
     val moveUp = stringResource(R.string.queue_move_up)
     val moveDown = stringResource(R.string.queue_move_down)
+    val pinLabel = stringResource(R.string.queue_pin_next_description, item.title)
+    val removeLabel = stringResource(R.string.queue_remove_description, item.title)
     val handleLabel = stringResource(R.string.queue_drag_handle, item.title)
     Row(
         modifier
@@ -76,6 +78,14 @@ fun QueueRowView(item: HostQueueItem, index: Int, lastIndex: Int, onMove: (Int) 
                 stringResource(R.string.queue_row_subtitle, item.artist, item.addedBy),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f),
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = onPinToNext, enabled = index > 0, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = pinLabel }) {
+                    Text(stringResource(R.string.queue_pin_next))
+                }
+                TextButton(onClick = onRemove, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = removeLabel }) {
+                    Text(stringResource(R.string.queue_remove))
+                }
+            }
         }
         Text(
             pluralStringResource(R.plurals.queue_score, abs(item.score), item.score),

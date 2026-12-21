@@ -43,6 +43,14 @@ class NowPlayingViewModel(
     /** The host left the app: pause YouTube (it may not play in the background). */
     fun appStopped() = playbackManager.pauseIfYouTube()
 
+    /** Host button: pause the song if it plays, resume it if it is paused. */
+    fun togglePlay() = playbackManager.setPlaying(!playbackManager.state.value.isPlaying)
+
+    /** Host button: skip to the next song now. */
+    fun skip() {
+        playbackManager.skip()
+    }
+
     /** The host has read the notice. */
     fun dismissNotice() = playbackManager.clearNotice()
 }

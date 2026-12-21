@@ -26,6 +26,16 @@ class HostQueueViewModel(private val queueManager: QueueManager) : ViewModel() {
     fun setByVotes(byVotes: Boolean) =
         queueManager.setMode(if (byVotes) OrderMode.BY_VOTES else OrderMode.FIRST_COME)
 
+    /** Host removes the row [id] from the queue. */
+    fun remove(id: String) {
+        queueManager.remove(id)
+    }
+
+    /** Host puts the row [id] first in line. */
+    fun pinToNext(id: String) {
+        queueManager.pinToNext(id)
+    }
+
     /** Host drag, or the up/down buttons: put the row [id] at position [toIndex]. */
     fun move(id: String, toIndex: Int) {
         queueManager.move(id, toIndex)

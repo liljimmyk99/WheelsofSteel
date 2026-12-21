@@ -23,3 +23,7 @@ Guest page --POST /api/queue--> JukeboxServer --add()--> QueueManager (StateFlow
 
 ## Host screen (`HostQueue/`)
 `HostQueueViewModel` (state from `QueueManager.state`) -> `HostQueueView` -> `QueueRowView`. It sits under the guest count on the host home screen. Rows reorder by dragging the handle or with the up/down buttons (the buttons exist because dragging alone fails WCAG 2.5.7). The switch turns by-votes ordering on and off.
+
+## Host controls (issue #17)
+- **Remove** (`QueueManager.remove`) and **Play next** (`QueueManager.pinToNext`, same as `move(id, 0)`, so the mode returns to first come) are text buttons under each row in `QueueRowView`; `HostQueueViewModel.remove/pinToNext` call them. Every change is pushed to guests like any other queue change.
+- **Lock** (`QueueState.locked`, `QueueManager.setLocked`): while locked, `add` returns `AddResult.Locked` and the server answers 423 `queue_locked`. Voting, removing and reordering still work. The flag rides in the queue push (`locked`), so guests see it at once, and `clear()` resets it. The host switch is in `HostSettingsView` (`HostSettingsViewModel.setQueueLocked`).

@@ -12,6 +12,7 @@ function show(name) {
 }
 
 let token = null;
+let locked = false; // the host locked the queue: no adding
 let mode = "position"; // what the time label shows; tapping it cycles (see queue.js)
 let items = [];
 
@@ -110,15 +111,17 @@ async function addSong(song, button) {
   } catch {
     $("search-note").textContent = addErrorMessage();
   }
-  button.disabled = false;
+  button.disabled = locked;
 }
 
 /** Builds the result row with an Add button; shared by search results and the library list. */
 function songRow(song) {
   const add = document.createElement("button");
   add.type = "button";
+  add.className = "add";
   add.textContent = "Add";
   add.setAttribute("aria-label", `Add ${song.title} by ${song.artist}`);
+  add.disabled = locked;
   add.onclick = () => addSong(song, add);
   return row(song, `${song.artist} · ${formatDuration(song.durationMs)}`, add);
 }
@@ -198,6 +201,9 @@ function connect(token) {
       renderNowPlaying();
     } else if (update.type === "queue") {
       items = update.items;
+      locked = update.locked === true;
+      $("lock-note").hidden = !locked;
+      document.querySelectorAll("button.add").forEach((button) => { button.disabled = locked; });
       renderQueue();
     } else {
       const n = update.guests;

@@ -33,6 +33,7 @@ export function formatDuration(ms) {
 export function addErrorMessage(error) {
   switch (error) {
     case "duplicate": return "That song is already in the queue.";
+    case "queue_locked": return "The host has locked the queue. You can still vote.";
     case "queue_full": return "The queue is full right now.";
     case "invalid_song": return "That song can't be added.";
     case "explicit": return "The host has turned off explicit songs.";

@@ -157,4 +157,25 @@ class PlaybackManagerTest {
             override suspend fun browse(offset: Int, limit: Int) = emptyList<Song>()
         }).next())
     }
+
+    @Test fun skipPlaysTheNextSongOrGoesIdle() {
+        add("1"); add("2")
+        playback.advance()
+        assertEquals("T2", playback.skip()?.song?.title)
+        assertEquals("T2", playback.state.value.entry?.song?.title)
+        assertNull(playback.skip())
+        assertNull(playback.state.value.entry)
+        assertFalse(playback.state.value.isPlaying)
+    }
+
+    @Test fun pauseAndResumeKeepThePosition() {
+        add("1")
+        playback.advance()
+        clock = 4000
+        playback.setPlaying(false)
+        clock = 9000
+        assertEquals(4000, playback.state.value.positionAt(clock))
+        playback.setPlaying(true)
+        assertTrue(playback.state.value.isPlaying)
+    }
 }
