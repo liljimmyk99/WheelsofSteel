@@ -23,7 +23,12 @@ fun ProgressBarView(progress: Float, positionMs: Long, durationMs: Long, modifie
     val total = NowPlayingState.clock(durationMs)
     val description = stringResource(R.string.progress_description, elapsed, total)
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = description }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        LinearProgressIndicator(progress = { progress }, Modifier.fillMaxWidth())
+        LinearProgressIndicator(
+            progress = { progress }, Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f), // neutral, not the Material lavender
+            gapSize = 0.dp, drawStopIndicator = {},
+        )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(elapsed, style = MaterialTheme.typography.bodyMedium)
             Text(total, style = MaterialTheme.typography.bodyMedium)

@@ -24,7 +24,7 @@ import com.wheelsofsteel.jukebox.R
 @Composable
 fun NetworkGuidanceCard(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    OutlinedCard(modifier, border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline)) {
+    OutlinedCard(modifier, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f))) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.no_network_title), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.no_network_body), style = MaterialTheme.typography.bodyLarge)

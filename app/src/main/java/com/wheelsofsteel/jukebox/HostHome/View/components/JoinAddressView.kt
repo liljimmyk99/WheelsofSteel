@@ -21,7 +21,7 @@ fun JoinAddressView(address: String, modifier: Modifier = Modifier) {
         SelectionContainer {
             Text(
                 address,
-                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium),
             )
         }
     }

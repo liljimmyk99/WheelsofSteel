@@ -2,6 +2,10 @@ package com.wheelsofsteel.jukebox.HostHome.View
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -47,47 +51,101 @@ fun HostHomeView(viewModel: HostHomeViewModel, queueViewModel: HostQueueViewMode
     // Back from system settings (e.g. after turning on the hotspot): pick up the new address.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (state.needsNetwork) viewModel.refreshNetwork() }
     JukeboxTheme {
-        HostHomeContent(state, onStart = viewModel::startJukebox, onEnd = viewModel::endSession) {
-            NowPlayingView(nowPlayingViewModel)
-            HostQueueView(queueViewModel)
-            HostSettingsView(settingsViewModel)
-        }
+        HostHomeContent(
+            state, onStart = viewModel::startJukebox, onEnd = viewModel::endSession,
+            nowPlaying = { NowPlayingView(nowPlayingViewModel) },
+            queue = {
+                HostQueueView(queueViewModel)
+                HostSettingsView(settingsViewModel)
+            },
+        )
     }
 }
 
-/** Stateless layout: state goes down, button taps go up. [queue] is the now playing and queue sections, shown while hosting. */
+/** Width from which the host screen splits into two columns (the Material "expanded" width class). */
+private val TWO_COLUMN_MIN_WIDTH = 840.dp
+
+/**
+ * Stateless layout: state goes down, button taps go up. While hosting, a wide screen (a tablet) shows
+ * [nowPlaying] as the hero on the left and the room code, QR, [queue] and the end button on the right;
+ * a narrow screen stacks the same pieces in one column. [nowPlaying] and [queue] are slots filled by the caller.
+ */
 @Composable
-fun HostHomeContent(state: HostHomeState, onStart: () -> Unit, onEnd: () -> Unit, queue: @Composable () -> Unit = {}) {
+fun HostHomeContent(
+    state: HostHomeState,
+    onStart: () -> Unit,
+    onEnd: () -> Unit,
+    nowPlaying: @Composable () -> Unit = {},
+    queue: @Composable () -> Unit = {},
+) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
-        ) {
-            if (state.roomCode == null) {
+        if (state.roomCode == null) {
+            Column(
+                Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(32.dp).fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+            ) {
                 Text(stringResource(R.string.host_home_title), style = MaterialTheme.typography.displayLarge)
                 Button(onClick = onStart, Modifier.heightIn(min = 64.dp)) {
                     Text(stringResource(R.string.start_jukebox), style = MaterialTheme.typography.titleLarge)
                 }
-            } else {
-                RoomCodeView(state.roomCode)
-                if (state.joinUrl != null && state.joinAddress != null) {
-                    QrCodeView(state.joinUrl, stringResource(R.string.qr_description, state.roomCode))
-                    JoinAddressView(state.joinAddress)
+            }
+        } else {
+            BoxWithConstraints(Modifier.safeDrawingPadding()) {
+                if (maxWidth >= TWO_COLUMN_MIN_WIDTH) {
+                    Row(Modifier.fillMaxSize().padding(32.dp), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
+                        Box(Modifier.weight(1.2f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                            Column(Modifier.verticalScroll(rememberScrollState())) { nowPlaying() }
+                        }
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(24.dp),
+                        ) {
+                            JoinSection(state)
+                            queue()
+                            EndSessionButton(onEnd)
+                        }
+                    }
                 } else {
-                    NetworkGuidanceCard()
-                }
-                Text(
-                    pluralStringResource(R.plurals.guest_count, state.guestCount, state.guestCount),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                queue()
-                OutlinedButton(onClick = onEnd, Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.end_session))
+                    Column(
+                        Modifier.verticalScroll(rememberScrollState()).padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(24.dp),
+                    ) {
+                        JoinSection(state)
+                        nowPlaying()
+                        queue()
+                        EndSessionButton(onEnd)
+                    }
                 }
             }
         }
     }
+}
+
+/** Room code, QR code and join address (or the no-network card), and how many guests joined. */
+@Composable
+private fun JoinSection(state: HostHomeState) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        RoomCodeView(state.roomCode.orEmpty())
+        if (state.joinUrl != null && state.joinAddress != null) {
+            QrCodeView(state.joinUrl, stringResource(R.string.qr_description, state.roomCode.orEmpty()))
+            JoinAddressView(state.joinAddress)
+        } else {
+            NetworkGuidanceCard()
+        }
+        Text(
+            pluralStringResource(R.plurals.guest_count, state.guestCount, state.guestCount),
+            style = MaterialTheme.typography.titleMedium,
+        )
+    }
+}
+
+/** The quiet "End session" button at the bottom of the host screen. */
+@Composable
+private fun EndSessionButton(onEnd: () -> Unit) {
+    OutlinedButton(onClick = onEnd, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.end_session)) }
 }
 
 /** Keeps the tablet awake while hosting (YouTube needs the screen on; spec: hard rules). */

@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.wheelsofsteel.jukebox.HostQueue.Model.HostQueueItem
 import com.wheelsofsteel.jukebox.R
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -67,17 +69,23 @@ fun QueueRowView(item: HostQueueItem, index: Int, lastIndex: Int, onMove: (Int) 
                     ) { change, amount -> change.consume(); dragOffset += amount }
                 },
             contentAlignment = Alignment.Center,
-        ) { Text("≡", style = MaterialTheme.typography.headlineMedium) }
+        ) { GripIcon(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)) }
         Column(Modifier.weight(1f)) {
             Text(item.title, style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.queue_row_subtitle, item.artist, item.addedBy), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                stringResource(R.string.queue_row_subtitle, item.artist, item.addedBy),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f),
+            )
         }
-        Text(stringResource(R.string.queue_score, item.score), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 4.dp))
+        Text(
+            pluralStringResource(R.plurals.queue_score, abs(item.score), item.score),
+            style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 4.dp),
+        )
         TextButton(onClick = { onMove(index - 1) }, enabled = index > 0, modifier = Modifier.size(48.dp)) {
-            Text("▲", Modifier.semantics { contentDescription = moveUp })
+            ChevronIcon(up = true, color = MaterialTheme.colorScheme.onBackground.copy(alpha = if (index > 0) 1f else 0.38f), Modifier.semantics { contentDescription = moveUp })
         }
         TextButton(onClick = { onMove(index + 1) }, enabled = index < lastIndex, modifier = Modifier.size(48.dp)) {
-            Text("▼", Modifier.semantics { contentDescription = moveDown })
+            ChevronIcon(up = false, color = MaterialTheme.colorScheme.onBackground.copy(alpha = if (index < lastIndex) 1f else 0.38f), Modifier.semantics { contentDescription = moveDown })
         }
     }
 }
