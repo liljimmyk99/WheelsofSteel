@@ -65,7 +65,7 @@ private val VinylLook = ThemeLook(
 
 private val CassetteLook = ThemeLook(
     lightColorScheme(
-        primary = Color(0xFFF2C230), onPrimary = Color(0xFF25272B), // tape-label yellow
+        primary = Color(0xFF7A5C00), onPrimary = Color.White, // dark mustard; tape-label yellow was 1.45:1 as button text on paper
         background = Color(0xFFF2EEE3), onBackground = Color(0xFF25272B), // paper and charcoal
         surface = Color(0xFFF2EEE3), onSurface = Color(0xFF25272B), outline = Color(0xFF25272B),
     ),
@@ -74,7 +74,7 @@ private val CassetteLook = ThemeLook(
 
 private val TikiLook = ThemeLook(
     lightColorScheme(
-        primary = Color(0xFFC2461A), onPrimary = Color.White, // warm orange
+        primary = Color(0xFFBC4318), onPrimary = Color.White, // warm orange, darkened for 4.5:1 text
         secondary = Color(0xFF0F6E6E), onSecondary = Color.White, // deep teal
         background = Color(0xFFFBF1DC), onBackground = Color(0xFF0E3B3F),
         surface = Color(0xFFFBF1DC), onSurface = Color(0xFF0E3B3F), outline = Color(0xFF0E3B3F),
@@ -116,17 +116,21 @@ private fun typographyOf(display: FontFamily, body: FontFamily): Typography {
     )
 }
 
+/** The full color scheme of [theme], including the container slots chips use (kept public to the module so contrast can be unit tested). */
+internal fun colorSchemeFor(theme: ThemeId): ColorScheme {
+    val c = lookFor(theme).colors
+    // Chips and other containers use these slots; without this they keep Material's default lavender.
+    return c.copy(
+        secondaryContainer = lerp(c.background, c.primary, 0.25f), onSecondaryContainer = c.onBackground,
+        surfaceVariant = lerp(c.background, c.onBackground, 0.08f), onSurfaceVariant = c.onBackground, outlineVariant = c.outline,
+    )
+}
+
 /** Wraps screens in the chosen [theme]; only colors, type and decoration change, never layout. */
 @Composable
 fun JukeboxTheme(theme: ThemeId = ThemeId.DEFAULT, content: @Composable () -> Unit) {
     val look = lookFor(theme)
-    val c = look.colors
-    // Chips and other containers use these slots; without this they keep Material's default lavender.
-    val colors = c.copy(
-        secondaryContainer = lerp(c.background, c.primary, 0.25f), onSecondaryContainer = c.onBackground,
-        surfaceVariant = lerp(c.background, c.onBackground, 0.08f), onSurfaceVariant = c.onBackground, outlineVariant = c.outline,
-    )
-    MaterialTheme(colorScheme = colors, typography = typographyOf(familyOf(look.display), familyOf(look.body, look.bodyBold))) {
+    MaterialTheme(colorScheme = colorSchemeFor(theme), typography = typographyOf(familyOf(look.display), familyOf(look.body, look.bodyBold))) {
         CompositionLocalProvider(LocalThemeId provides theme, content = content)
     }
 }

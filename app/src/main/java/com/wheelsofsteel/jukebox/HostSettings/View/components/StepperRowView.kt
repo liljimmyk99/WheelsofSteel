@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -31,11 +31,11 @@ fun StepperRowView(
     modifier: Modifier = Modifier,
 ) {
     Row(modifier.heightIn(min = 48.dp).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedButton(onClick = { onChange(-1) }, enabled = canDecrease, modifier = Modifier.size(48.dp).semantics { contentDescription = lessLabel }, contentPadding = PaddingValues(0.dp)) {
+        OutlinedButton(onClick = { onChange(-1) }, enabled = canDecrease, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).semantics { contentDescription = lessLabel }, contentPadding = PaddingValues(0.dp)) {
             Text("\u2212", style = MaterialTheme.typography.titleLarge) // minus sign
         }
         Text(valueText, style = MaterialTheme.typography.bodyLarge)
-        OutlinedButton(onClick = { onChange(1) }, enabled = canIncrease, modifier = Modifier.size(48.dp).semantics { contentDescription = moreLabel }, contentPadding = PaddingValues(0.dp)) {
+        OutlinedButton(onClick = { onChange(1) }, enabled = canIncrease, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).semantics { contentDescription = moreLabel }, contentPadding = PaddingValues(0.dp)) {
             Text("+", style = MaterialTheme.typography.titleLarge)
         }
     }
