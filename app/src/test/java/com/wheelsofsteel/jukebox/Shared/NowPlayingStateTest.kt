@@ -38,7 +38,7 @@ class NowPlayingStateTest {
         clock = 10_000
         playback.setPlaying(false)
         clock = 50_000
-        playback.fail("oops")
+        playback.fail(playback.state.value.entry!!.id, "oops")
         assertEquals("oops", state().notice)
         assertEquals(0L, state().positionMs) // new song, fresh position
     }

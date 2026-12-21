@@ -47,3 +47,8 @@ Not covered by unit tests (needs a device): rendering, autoplay in the WebView, 
 - **Best effort, and the switch says so.** `Song.explicit` is set for YouTube videos the Data API reports as age-restricted (`contentDetails.contentRating.ytRating == ytAgeRestricted`, read in `YouTubeLinkResolver.parse`), and for local songs whose title has a bracketed "Explicit" tag (`ExplicitFilter.titleLooksExplicit`; "(Clean)" and "(Non-Explicit)" are not blocked). Android's music library has no explicit flag, so other local songs cannot be detected.
 - `QueueManager.blocks(song)` is the one check. It is used by `add` (new `AddResult.Explicit` → HTTP 422 `explicit`), `POST /api/link` (refused when pasted), `GET /api/search` and `GET /api/library` (hidden; the library's next-page offset still counts hidden songs), and autoplay (`ShuffleLibraryAutoplay(allowed = …)`).
 - A guest who crafts a request by hand could send a song with `explicit=false` for a YouTube video; the server does not re-check YouTube on add (same trust level as title and length today).
+
+## Hardening notes
+- A song's id comes from a guest's request, so playback checks it where it is used: a local song needs a numeric MediaStore id, a YouTube song an 11-character id; otherwise it is skipped with a notice. Song lengths must be above 0.
+- `PlaybackManager.fail(entryId, notice)` only acts if that song is still the current one, so late or duplicate failure reports cannot skip the next song.
+- `PlaybackService` re-syncs the player on queue changes too, so the preloaded "next" song always matches the queue. Only this app and system controllers (notification, lock screen) may control the media session.

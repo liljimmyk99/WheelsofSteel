@@ -70,9 +70,13 @@ class PlaybackManager(
         mutableState.value = current.copy(positionMs = positionMs, updatedAt = now())
     }
 
-    /** The current song cannot play (file missing, YouTube offline): skip it and keep [notice] for the host to read. */
+    /**
+     * The song [entryId] cannot play (file missing, YouTube offline): skip it and keep [notice] for the host to read.
+     * Ignored if that song is no longer the current one, so a late or repeated failure report cannot skip the next song.
+     */
     @Synchronized
-    fun fail(notice: String) {
+    fun fail(entryId: String, notice: String) {
+        if (mutableState.value.entry?.id != entryId) return
         advance()
         mutableState.value = mutableState.value.copy(notice = notice)
     }

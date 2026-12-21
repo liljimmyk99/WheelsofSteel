@@ -11,6 +11,7 @@ class HostSettings {
     /** Play songs from the tablet's library when the queue runs out. */
     val autoplayEnabled: StateFlow<Boolean> = autoplay
 
+    /** Turns autoplay on or off. */
     fun setAutoplayEnabled(enabled: Boolean) { autoplay.value = enabled }
 
     private val explicitFilter = MutableStateFlow(JukeboxConfig.EXPLICIT_FILTER_DEFAULT)
@@ -18,5 +19,6 @@ class HostSettings {
     /** Block explicit songs from search, the queue and autoplay (best effort, see `ExplicitFilter`). */
     val explicitFilterEnabled: StateFlow<Boolean> = explicitFilter
 
+    /** Turns the explicit filter on or off. */
     fun setExplicitFilterEnabled(enabled: Boolean) { explicitFilter.value = enabled }
 }

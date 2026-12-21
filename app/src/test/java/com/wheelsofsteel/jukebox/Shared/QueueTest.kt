@@ -27,6 +27,7 @@ class QueueTest {
     @Test fun rejectsInvalidDuplicateAndOverflow() {
         assertEquals(AddResult.Invalid, queue.add(song("1", title = " "), "t", "n"))
         assertEquals(AddResult.Invalid, queue.add(song("1", ms = -1), "t", "n"))
+        assertEquals(AddResult.Invalid, queue.add(song("1", ms = 0), "t", "n"))
         assertEquals(AddResult.Invalid, queue.add(song("1", title = "x".repeat(JukeboxConfig.MAX_TEXT_LENGTH + 1)), "t", "n"))
         queue.add(song("1"), "t", "n")
         assertEquals(AddResult.Duplicate, queue.add(song("1"), "t", "n"))

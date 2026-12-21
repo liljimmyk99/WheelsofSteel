@@ -59,7 +59,7 @@ function renderNowPlaying() {
   $("now-title").textContent = nowPlayingTitle(nowPlaying);
   $("now-artist").textContent = song ? (nowPlaying.autoplay ? `${song.artist} · Autoplay` : song.artist) : "";
   $("now-progress").hidden = !song;
-  if (song) $("now-progress").value = positionNow(nowPlaying, receivedAt, Date.now()) / song.durationMs;
+  if (song && song.durationMs > 0) $("now-progress").value = positionNow(nowPlaying, receivedAt, Date.now()) / song.durationMs;
   $("now-time").textContent = progressLabel(nowPlaying, receivedAt, Date.now());
 }
 setInterval(renderNowPlaying, 1000);

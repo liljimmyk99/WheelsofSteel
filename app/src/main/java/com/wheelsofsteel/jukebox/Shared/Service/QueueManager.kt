@@ -36,7 +36,7 @@ class QueueManager(
         val current = mutableState.value
         if (song.sourceId.isBlank() || song.title.isBlank() ||
             song.title.length > JukeboxConfig.MAX_TEXT_LENGTH || song.artist.length > JukeboxConfig.MAX_TEXT_LENGTH ||
-            song.durationMs < 0
+            song.durationMs <= 0
         ) return AddResult.Invalid
         if (blocks(song)) return AddResult.Explicit
         if (current.entries.any { it.song.id == song.id }) return AddResult.Duplicate

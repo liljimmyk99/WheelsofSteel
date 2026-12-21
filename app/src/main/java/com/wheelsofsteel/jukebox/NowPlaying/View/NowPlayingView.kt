@@ -43,7 +43,7 @@ fun NowPlayingContent(
     onDismissNotice: () -> Unit,
     onYouTubeState: (Boolean, Long) -> Unit,
     onYouTubeEnded: () -> Unit,
-    onYouTubeFailed: (String) -> Unit,
+    onYouTubeFailed: (entryId: String, notice: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -58,7 +58,7 @@ fun NowPlayingContent(
         } else {
             // YouTube songs play in the official player; nothing is drawn over it, the title and progress sit below.
             if (state.source == SongSource.YOUTUBE) {
-                key(state.entryId) { YouTubePlayerView(state.sourceId, state.isPlaying, onYouTubeState, onYouTubeEnded, onYouTubeFailed) }
+                key(state.entryId) { YouTubePlayerView(state.sourceId, state.isPlaying, onYouTubeState, onYouTubeEnded, { onYouTubeFailed(state.entryId, it) }) }
             } else {
                 AlbumArtView(state.sourceId, state.title)
             }
