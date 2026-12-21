@@ -44,6 +44,7 @@ import com.wheelsofsteel.jukebox.NowPlaying.View.NowPlayingView
 import com.wheelsofsteel.jukebox.NowPlaying.ViewModel.NowPlayingViewModel
 import com.wheelsofsteel.jukebox.R
 import com.wheelsofsteel.jukebox.Shared.View.JukeboxTheme
+import com.wheelsofsteel.jukebox.Shared.View.themeTrim
 
 /** Host landing screen: wires [HostHomeViewModel] state into the stateless [HostHomeContent]. */
 @Composable
@@ -81,7 +82,7 @@ fun HostHomeContent(
     nowPlaying: @Composable () -> Unit = {},
     queue: @Composable () -> Unit = {},
 ) {
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize().themeTrim(), color = MaterialTheme.colorScheme.background) {
         if (state.roomCode == null) {
             Column(
                 Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(32.dp).fillMaxSize(),
