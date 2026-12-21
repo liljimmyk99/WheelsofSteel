@@ -100,7 +100,7 @@ fun YouTubePlayerView(
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
                 }
                 addJavascriptInterface(Bridge(this, { ready = true }, { p, ms -> currentOnState(p, ms) }, { currentOnEnded() }, { currentOnFailed(failure) }), "Android")
-                loadDataWithBaseURL("https://www.youtube.com", playerPage(videoId), "text/html", "utf-8", null)
+                loadDataWithBaseURL(PLAYER_ORIGIN, playerPage(videoId), "text/html", "utf-8", null)
                 web = this
             }
         },
@@ -146,6 +146,9 @@ private fun isOnline(context: Context): Boolean {
 private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
 private const val LOAD_TIMEOUT_MS = 15_000L
 
+/** Identifies this app to YouTube (error 152/153 otherwise): a unique https origin from the application id, never youtube.com itself. */
+private const val PLAYER_ORIGIN = "https://com.wheelsofsteel.jukebox"
+
 /** The official IFrame player API page; [videoId] has already been checked against [VIDEO_ID]. */
 private fun playerPage(videoId: String) = """
 <html><head><style>html,body,#player{margin:0;height:100%;background:#000}</style></head><body><div id="player"></div>
@@ -155,7 +158,7 @@ var p;
 function onYouTubeIframeAPIReady() {
   p = new YT.Player('player', {
     width: '100%', height: '100%', videoId: '$videoId',
-    playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
+    playerVars: { autoplay: 1, playsinline: 1, rel: 0, origin: '$PLAYER_ORIGIN' },
     events: {
       onReady: function () { Android.ready(); },
       onStateChange: function (e) { Android.state(e.data, p.getCurrentTime()); },
