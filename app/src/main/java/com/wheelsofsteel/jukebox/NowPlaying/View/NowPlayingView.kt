@@ -9,15 +9,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wheelsofsteel.jukebox.NowPlaying.Model.NowPlayingState
 import com.wheelsofsteel.jukebox.NowPlaying.View.components.AlbumArtView
 import com.wheelsofsteel.jukebox.NowPlaying.View.components.ProgressBarView
 import com.wheelsofsteel.jukebox.NowPlaying.View.components.UpNextView
+import com.wheelsofsteel.jukebox.NowPlaying.View.components.YouTubePlayerView
 import com.wheelsofsteel.jukebox.NowPlaying.ViewModel.NowPlayingViewModel
 import com.wheelsofsteel.jukebox.R
 import com.wheelsofsteel.jukebox.Shared.Model.SongSource
@@ -25,12 +29,23 @@ import com.wheelsofsteel.jukebox.Shared.Model.SongSource
 /** The now playing section: wires [NowPlayingViewModel] state into the stateless [NowPlayingContent]. */
 @Composable
 fun NowPlayingView(viewModel: NowPlayingViewModel, modifier: Modifier = Modifier) {
-    NowPlayingContent(viewModel.state.collectAsStateWithLifecycle().value, viewModel::dismissNotice, modifier)
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.appStopped() }
+    NowPlayingContent(
+        viewModel.state.collectAsStateWithLifecycle().value, viewModel::dismissNotice,
+        viewModel::youTubeState, viewModel::youTubeEnded, viewModel::youTubeFailed, modifier,
+    )
 }
 
 /** Stateless layout: album art, title, artist, progress, the next songs, and the host notice if there is one. */
 @Composable
-fun NowPlayingContent(state: NowPlayingState, onDismissNotice: () -> Unit, modifier: Modifier = Modifier) {
+fun NowPlayingContent(
+    state: NowPlayingState,
+    onDismissNotice: () -> Unit,
+    onYouTubeState: (Boolean, Long) -> Unit,
+    onYouTubeEnded: () -> Unit,
+    onYouTubeFailed: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         state.notice?.let { notice ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -41,8 +56,12 @@ fun NowPlayingContent(state: NowPlayingState, onDismissNotice: () -> Unit, modif
         if (state.title == null) {
             Text(stringResource(R.string.nothing_playing), style = MaterialTheme.typography.titleLarge)
         } else {
-            // YouTube songs get the official player here in a later change; until then every song shows its art tile.
-            AlbumArtView(state.sourceId.takeIf { state.source == SongSource.LOCAL }.orEmpty(), state.title)
+            // YouTube songs play in the official player; nothing is drawn over it, the title and progress sit below.
+            if (state.source == SongSource.YOUTUBE) {
+                key(state.entryId) { YouTubePlayerView(state.sourceId, state.isPlaying, onYouTubeState, onYouTubeEnded, onYouTubeFailed) }
+            } else {
+                AlbumArtView(state.sourceId, state.title)
+            }
             Text(state.title, style = MaterialTheme.typography.headlineMedium)
             Text(state.artist, style = MaterialTheme.typography.titleMedium)
             ProgressBarView(state.progress, state.positionMs, state.durationMs)

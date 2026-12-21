@@ -2,6 +2,7 @@ package com.wheelsofsteel.jukebox.Shared.Service
 
 import com.wheelsofsteel.jukebox.Shared.Model.NowPlaying
 import com.wheelsofsteel.jukebox.Shared.Model.QueueEntry
+import com.wheelsofsteel.jukebox.Shared.Model.SongSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -63,6 +64,12 @@ class PlaybackManager(
     @Synchronized
     fun clearNotice() {
         mutableState.value = mutableState.value.copy(notice = null)
+    }
+
+    /** The host left the app: YouTube must not keep playing in the background, so pause it. Local songs are untouched. */
+    @Synchronized
+    fun pauseIfYouTube() {
+        if (mutableState.value.entry?.song?.source == SongSource.YOUTUBE) setPlaying(false)
     }
 
     /** Goes idle (the session ended). */

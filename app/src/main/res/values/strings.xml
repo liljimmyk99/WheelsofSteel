@@ -27,6 +27,8 @@
     <string name="queue_row_title_artist">%1$s · %2$s</string>
     <string name="nothing_playing">Nothing playing. Add a song to start the music.</string>
     <string name="dismiss">Dismiss</string>
+    <string name="youtube_failed">That YouTube video can\'t play here, so it was skipped.</string>
+    <string name="youtube_offline">No internet connection, so the YouTube song was skipped.</string>
     <plurals name="guest_count">
         <item quantity="one">%d guest joined</item>
         <item quantity="other">%d guests joined</item>
