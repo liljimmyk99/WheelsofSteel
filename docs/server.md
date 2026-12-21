@@ -38,3 +38,6 @@ The 50-guest cap is enforced at join time (`SessionManager`); a socket needs a v
 
 ## Now playing push
 `GET /ws` also pushes `{"type":"nowplaying",…}` (see `docs/playback.md`) on connect and on every playback change when the server has a `PlaybackManager`.
+
+## Skip by vote (issue #20)
+`POST /api/skip` body `{token, vote}` (true = vote to skip, false = take it back): 204 on success; 401 `bad_token`; 403 `muted` or `skip_vote_disabled`; 404 `nothing_playing`. The now-playing push is now sent per guest and also carries `skipEnabled`, `skipVotes`, `skipNeeded` and `iVotedSkip`; it is re-sent when votes, guests or the host's skip settings change. Tokens are never sent.

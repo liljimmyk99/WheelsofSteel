@@ -12,24 +12,30 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.wheelsofsteel.jukebox.R
-import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
 
-/** The songs-per-guest number with minus and plus buttons (48 dp each); a button is disabled at the end of the allowed range. */
+/**
+ * A value line with minus and plus buttons (48 dp each). [onChange] gets -1 or 1; a button is disabled when
+ * [canDecrease] / [canIncrease] is false. [lessLabel] and [moreLabel] are the TalkBack labels.
+ */
 @Composable
-fun MaxSongsRowView(value: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val lessLabel = stringResource(R.string.settings_max_songs_less)
-    val moreLabel = stringResource(R.string.settings_max_songs_more)
+fun StepperRowView(
+    valueText: String,
+    lessLabel: String,
+    moreLabel: String,
+    canDecrease: Boolean,
+    canIncrease: Boolean,
+    onChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(modifier.heightIn(min = 48.dp).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedButton(onClick = { onChange(-1) }, enabled = value > JukeboxConfig.FAIR_PLAY_MIN_LIMIT, modifier = Modifier.size(48.dp).semantics { contentDescription = lessLabel }, contentPadding = PaddingValues(0.dp)) {
+        OutlinedButton(onClick = { onChange(-1) }, enabled = canDecrease, modifier = Modifier.size(48.dp).semantics { contentDescription = lessLabel }, contentPadding = PaddingValues(0.dp)) {
             Text("\u2212", style = MaterialTheme.typography.titleLarge) // minus sign
         }
-        Text(stringResource(R.string.settings_max_songs, value), style = MaterialTheme.typography.bodyLarge)
-        OutlinedButton(onClick = { onChange(1) }, enabled = value < JukeboxConfig.FAIR_PLAY_MAX_LIMIT, modifier = Modifier.size(48.dp).semantics { contentDescription = moreLabel }, contentPadding = PaddingValues(0.dp)) {
+        Text(valueText, style = MaterialTheme.typography.bodyLarge)
+        OutlinedButton(onClick = { onChange(1) }, enabled = canIncrease, modifier = Modifier.size(48.dp).semantics { contentDescription = moreLabel }, contentPadding = PaddingValues(0.dp)) {
             Text("+", style = MaterialTheme.typography.titleLarge)
         }
     }

@@ -9,6 +9,7 @@ import com.wheelsofsteel.jukebox.Shared.Service.HostSettings
 import com.wheelsofsteel.jukebox.Shared.Service.PlaybackManager
 import com.wheelsofsteel.jukebox.Shared.Service.ShuffleLibraryAutoplay
 import com.wheelsofsteel.jukebox.Shared.Service.QueueManager
+import com.wheelsofsteel.jukebox.Shared.Service.SkipVoteResult
 import kotlin.random.Random
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -166,6 +167,30 @@ class PlaybackManagerTest {
         assertNull(playback.skip())
         assertNull(playback.state.value.entry)
         assertFalse(playback.state.value.isPlaying)
+    }
+
+    @Test fun skipVotesNeedTheSettingAndASongAndSkipAtTheShare() {
+        val guests = setOf("a", "b", "c", "d")
+        assertEquals(SkipVoteResult.DISABLED, playback.castSkipVote("a", true, guests))
+        playback.settings.setSkipVoteEnabled(true)
+        assertEquals(SkipVoteResult.IDLE, playback.castSkipVote("a", true, guests))
+        add("1"); add("2"); playback.advance()
+        assertEquals(SkipVoteResult.RECORDED, playback.castSkipVote("a", true, guests))
+        assertEquals(SkipVoteResult.RECORDED, playback.castSkipVote("a", true, guests)) // same guest twice counts once
+        assertEquals(setOf("a"), playback.skipVoters.value)
+        playback.castSkipVote("a", false, guests)
+        assertTrue(playback.skipVoters.value.isEmpty())
+        playback.castSkipVote("a", true, guests)
+        assertEquals(SkipVoteResult.SKIPPED, playback.castSkipVote("b", true, guests)) // 2 of 4 = 50%
+        assertEquals("T2", playback.state.value.entry?.song?.title)
+        assertTrue(playback.skipVoters.value.isEmpty()) // votes do not carry to the next song
+    }
+
+    @Test fun skipVotesOfKickedGuestsDoNotCount() {
+        playback.settings.setSkipVoteEnabled(true)
+        add("1"); playback.advance()
+        playback.castSkipVote("gone", true, setOf("gone", "a", "b"))
+        assertEquals(SkipVoteResult.RECORDED, playback.castSkipVote("a", true, setOf("a", "b", "c"))) // gone no longer a guest: 1 of 2 needed
     }
 
     @Test fun pauseAndResumeKeepThePosition() {

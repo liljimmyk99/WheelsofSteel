@@ -10,13 +10,14 @@ import com.wheelsofsteel.jukebox.Shared.Model.JoinResult
 import com.wheelsofsteel.jukebox.Shared.Model.LibraryPage
 import com.wheelsofsteel.jukebox.Shared.Model.LinkRequest
 import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
-import com.wheelsofsteel.jukebox.Shared.Model.NowPlaying
 import com.wheelsofsteel.jukebox.Shared.Model.NowPlayingUpdate
 import com.wheelsofsteel.jukebox.Shared.Model.Ordering
 import com.wheelsofsteel.jukebox.Shared.Model.PlayTimeEstimate
 import com.wheelsofsteel.jukebox.Shared.Model.QueueUpdate
 import com.wheelsofsteel.jukebox.Shared.Model.SearchResponse
 import com.wheelsofsteel.jukebox.Shared.Model.SessionUpdate
+import com.wheelsofsteel.jukebox.Shared.Model.SkipRequest
+import com.wheelsofsteel.jukebox.Shared.Model.SkipVote
 import com.wheelsofsteel.jukebox.Shared.Model.VoteRequest
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
@@ -44,6 +45,7 @@ import io.ktor.websocket.send
 import java.io.InputStream
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -127,7 +129,13 @@ fun Application.jukeboxModule(
     }
 
     // Guests mirror the tablet: push every change of the current song or pause state at once.
-    playback?.let { manager -> launch { manager.state.collect { hub.broadcast(nowPlayingJson(it)) } } }
+    // Per guest, since each sees whether they voted to skip; the tally also changes with guests and the host's settings.
+    playback?.let { manager ->
+        launch {
+            combine(manager.state, manager.skipVoters, sessionManager.session, manager.settings.skipVoteEnabled, manager.settings.skipVotePercent) { _, _, _, _, _ -> }
+                .collect { hub.broadcastPerGuest { token -> nowPlayingJson(manager, sessionManager, token) } }
+        }
+    }
 
     routing {
         post("/api/vote") {
@@ -136,6 +144,18 @@ fun Application.jukeboxModule(
             if (sessionManager.isMuted(request.token)) return@post call.respond(HttpStatusCode.Forbidden, ErrorResponse("muted"))
             if (queue.vote(request.entryId, request.token, request.vote)) call.respond(HttpStatusCode.NoContent)
             else call.respond(HttpStatusCode.NotFound, ErrorResponse("no_such_song"))
+        }
+
+        post("/api/skip") {
+            val request = call.receive<SkipRequest>()
+            if (!sessionManager.isValidToken(request.token)) return@post call.respond(HttpStatusCode.Unauthorized, ErrorResponse("bad_token"))
+            if (sessionManager.isMuted(request.token)) return@post call.respond(HttpStatusCode.Forbidden, ErrorResponse("muted"))
+            val guests = sessionManager.session.value?.guests?.map { it.token }?.toSet().orEmpty()
+            when (playback?.castSkipVote(request.token, request.vote, guests) ?: SkipVoteResult.IDLE) {
+                SkipVoteResult.DISABLED -> call.respond(HttpStatusCode.Forbidden, ErrorResponse("skip_vote_disabled"))
+                SkipVoteResult.IDLE -> call.respond(HttpStatusCode.NotFound, ErrorResponse("nothing_playing"))
+                else -> call.respond(HttpStatusCode.NoContent)
+            }
         }
 
         post("/api/queue") {
@@ -213,7 +233,7 @@ fun Application.jukeboxModule(
             try {
                 sessionManager.session.value?.let { send(Frame.Text(Json.encodeToString(SessionUpdate("session", it.guests.size)))) }
                 send(Frame.Text(queueJson(queue, playback, token)))
-                playback?.let { send(Frame.Text(nowPlayingJson(it.state.value))) }
+                playback?.let { send(Frame.Text(nowPlayingJson(it, sessionManager, token))) }
                 for (ignored in incoming) Unit // M1 guests only listen; keep the socket open until it closes
             } finally {
                 hub.remove(this)
@@ -236,7 +256,18 @@ private fun queueJson(queue: QueueManager, playback: PlaybackManager?, token: St
     return Json { encodeDefaults = true }.encodeToString(QueueUpdate(items, locked = state.locked, myCount = quota.count, limit = quota.limit, slotFreesInMs = quota.slotFreesInMs))
 }
 
-/** What guests see of [state]: the song, whether it plays, and the position right now. The host's notice is not sent. */
-private fun nowPlayingJson(state: NowPlaying): String = Json { encodeDefaults = true }.encodeToString(
-    NowPlayingUpdate(state.entry?.song, state.isPlaying, state.positionAt(System.currentTimeMillis()), state.entry?.isAutoplay == true),
-)
+/** What one guest sees of the current song: whether it plays, the position right now, and the skip tally with their own vote. The host's notice is not sent. */
+private fun nowPlayingJson(playback: PlaybackManager, sessionManager: SessionManager, token: String): String {
+    val state = playback.state.value
+    val guests = sessionManager.session.value?.guests?.map { it.token }?.toSet().orEmpty()
+    val voters = playback.skipVoters.value
+    return Json { encodeDefaults = true }.encodeToString(
+        NowPlayingUpdate(
+            state.entry?.song, state.isPlaying, state.positionAt(System.currentTimeMillis()), state.entry?.isAutoplay == true,
+            skipEnabled = playback.settings.skipVoteEnabled.value,
+            skipVotes = SkipVote.count(voters, guests),
+            skipNeeded = SkipVote.needed(guests.size, playback.settings.skipVotePercent.value),
+            iVotedSkip = token in voters,
+        ),
+    )
+}

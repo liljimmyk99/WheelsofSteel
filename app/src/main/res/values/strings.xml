@@ -61,6 +61,11 @@
     <string name="settings_max_songs">Songs per guest: %1$d</string>
     <string name="settings_max_songs_less">Fewer songs per guest</string>
     <string name="settings_max_songs_more">More songs per guest</string>
+    <string name="settings_skip_vote">Skip by vote</string>
+    <string name="settings_skip_vote_help">Guests can vote to skip the song that is playing.</string>
+    <string name="settings_skip_percent">Guests needed: %1$d%%</string>
+    <string name="settings_skip_percent_less">Lower the share of guests needed to skip</string>
+    <string name="settings_skip_percent_more">Raise the share of guests needed to skip</string>
     <string name="settings_title">Settings</string>
     <string name="settings_autoplay">Autoplay</string>
     <string name="settings_autoplay_help">When the queue is empty, play songs from this tablet in random order.</string>

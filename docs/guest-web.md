@@ -35,3 +35,6 @@ The queue push carries `locked`. While true, the guest page shows a note and dis
 
 ## Fair-play limit (issue #19)
 The queue push's `myCount`, `limit` and `slotFreesInMs` feed `quotaLabel` / `atLimit` in `queue.js`. `#quota-note` shows "2 of 3 songs queued." and, at the limit, "A slot frees in about N min." (`formatWait`). At the limit every **Add** button is disabled; a 409 `limit_reached` is explained by `addErrorMessage`.
+
+## Skip by vote (issue #20)
+`#skip` on the now playing card is shown only while a song plays and `skipEnabled` is true. `skipLabel` (`nowplaying.js`) gives "Vote to skip (2 of 4)" or, after voting, "Take back skip vote (2 of 4)". A tap posts `/api/skip`; the new tally arrives by push, and errors go through `skipErrorMessage` into `#search-note`.
