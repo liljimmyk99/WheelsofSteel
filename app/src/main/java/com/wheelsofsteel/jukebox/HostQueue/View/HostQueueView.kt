@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -32,8 +34,8 @@ fun HostQueueView(viewModel: HostQueueViewModel, modifier: Modifier = Modifier) 
 fun HostQueueContent(state: HostQueueState, onByVotes: (Boolean) -> Unit, onMove: (String, Int) -> Unit, onRemove: (String) -> Unit, onPinToNext: (String) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.queue_title), style = MaterialTheme.typography.headlineSmall)
-        Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Switch(checked = state.mode == OrderMode.BY_VOTES, onCheckedChange = onByVotes)
+        Row(Modifier.heightIn(min = 48.dp).toggleable(state.mode == OrderMode.BY_VOTES, role = Role.Switch, onValueChange = onByVotes), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Switch(checked = state.mode == OrderMode.BY_VOTES, onCheckedChange = null)
             Text(stringResource(R.string.queue_order_by_votes), Modifier.weight(1f))
         }
         if (state.items.isEmpty()) {

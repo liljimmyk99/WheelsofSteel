@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -73,7 +74,7 @@ fun BackgroundPickerView(
             Slider(saturation, { saturation = it }, Modifier.semantics { contentDescription = saturationLabel })
             Slider(value, { value = it }, Modifier.semantics { contentDescription = brightnessLabel })
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().size(48.dp).background(picked))
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().size(48.dp).background(picked).clearAndSetSemantics {}) // decorative preview; the sliders carry the labels
                 Button(onClick = { onColor(picked.toArgb()); pickingColor = false }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.background_use_color)) }
             }
         }
