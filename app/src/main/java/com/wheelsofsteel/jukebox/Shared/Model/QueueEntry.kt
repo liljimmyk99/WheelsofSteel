@@ -41,6 +41,8 @@ sealed interface AddResult {
     data object QueueFull : AddResult
     /** The host locked the queue, so guests cannot add songs. */
     data object Locked : AddResult
+    /** The guest already has as many songs queued as the host's fair-play limit allows. */
+    data object LimitReached : AddResult
     /** The explicit filter is on and the song looks explicit. */
     data object Explicit : AddResult
 }

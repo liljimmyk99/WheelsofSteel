@@ -3,6 +3,7 @@ package com.wheelsofsteel.jukebox.Shared.Service
 import com.wheelsofsteel.jukebox.Shared.Model.AddResult
 import com.wheelsofsteel.jukebox.Shared.Model.AddSongRequest
 import com.wheelsofsteel.jukebox.Shared.Model.ErrorResponse
+import com.wheelsofsteel.jukebox.Shared.Model.FairPlay
 import com.wheelsofsteel.jukebox.Shared.Model.JoinRequest
 import com.wheelsofsteel.jukebox.Shared.Model.JoinResponse
 import com.wheelsofsteel.jukebox.Shared.Model.JoinResult
@@ -114,6 +115,9 @@ fun Application.jukeboxModule(
     // Push the whole queue on every change; at party scale (<= 200 rows) this is simplest and well inside 2 s.
     launch { queue.state.collect { hub.broadcastPerGuest { token -> queueJson(queue, playback, token) } } }
 
+    // The host changing the limit changes every guest's count line.
+    launch { queue.fairPlayLimitChanges().collect { hub.broadcastPerGuest { token -> queueJson(queue, playback, token) } } }
+
     // Estimates depend on the current song, so a song change or a pause re-sends the queue too.
     playback?.let { manager ->
         launch {
@@ -146,6 +150,7 @@ fun Application.jukeboxModule(
                 AddResult.QueueFull -> call.respond(HttpStatusCode.Conflict, ErrorResponse("queue_full"))
                 AddResult.Explicit -> call.respond(HttpStatusCode.UnprocessableEntity, ErrorResponse("explicit"))
                 AddResult.Locked -> call.respond(HttpStatusCode.Locked, ErrorResponse("queue_locked"))
+                AddResult.LimitReached -> call.respond(HttpStatusCode.Conflict, ErrorResponse("limit_reached"))
             }
         }
 
@@ -226,7 +231,9 @@ fun Application.jukeboxModule(
 /** The queue as one guest sees it: play order, estimates, scores and that guest's own votes. */
 private fun queueJson(queue: QueueManager, playback: PlaybackManager?, token: String): String {
     val state = queue.state.value // one snapshot, so order and scores always match
-    return Json { encodeDefaults = true }.encodeToString(QueueUpdate(PlayTimeEstimate.items(Ordering.order(state), state, token, playback?.state?.value?.remainingAt(System.currentTimeMillis()) ?: 0), locked = state.locked))
+    val items = PlayTimeEstimate.items(Ordering.order(state), state, token, playback?.state?.value?.remainingAt(System.currentTimeMillis()) ?: 0)
+    val quota = FairPlay.quota(items, token, queue.fairPlayLimit)
+    return Json { encodeDefaults = true }.encodeToString(QueueUpdate(items, locked = state.locked, myCount = quota.count, limit = quota.limit, slotFreesInMs = quota.slotFreesInMs))
 }
 
 /** What guests see of [state]: the song, whether it plays, and the position right now. The host's notice is not sent. */

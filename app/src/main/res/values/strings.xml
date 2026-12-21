@@ -56,6 +56,11 @@
     <string name="guest_kick_description">Kick %1$s from the session</string>
     <string name="kick_confirm_title">Kick %1$s?</string>
     <string name="kick_confirm_body">Their songs are removed from the queue and this device cannot rejoin this session.</string>
+    <string name="settings_fair_play">Limit songs per guest</string>
+    <string name="settings_fair_play_help">Each guest can have this many songs waiting at once. Lowering it keeps songs already queued.</string>
+    <string name="settings_max_songs">Songs per guest: %1$d</string>
+    <string name="settings_max_songs_less">Fewer songs per guest</string>
+    <string name="settings_max_songs_more">More songs per guest</string>
     <string name="settings_title">Settings</string>
     <string name="settings_autoplay">Autoplay</string>
     <string name="settings_autoplay_help">When the queue is empty, play songs from this tablet in random order.</string>

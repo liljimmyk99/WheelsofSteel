@@ -76,6 +76,22 @@ class QueueTest {
         assertTrue(!queue.state.value.locked)
     }
 
+    @Test fun fairPlayLimitRefusesOnlyWhenOnAndFull() {
+        val settings = com.wheelsofsteel.jukebox.Shared.Service.HostSettings()
+        val limited = QueueManager(settings = settings)
+        limited.add(song("1"), "a", "A"); limited.add(song("2"), "a", "A"); limited.add(song("3"), "a", "A")
+        assertTrue(limited.add(song("4"), "a", "A") is AddResult.Added) // off by default
+        settings.setFairPlayEnabled(true) // default limit 3; a already has 4, lowering/enabling keeps them
+        assertEquals(4, limited.entries.size)
+        assertEquals(AddResult.LimitReached, limited.add(song("5"), "a", "A"))
+        assertTrue(limited.add(song("5"), "b", "B") is AddResult.Added)
+        limited.popNext() // a's first song starts playing: a slot frees at once
+        limited.popNext(); limited.popNext()
+        assertTrue(limited.add(song("6"), "a", "A") is AddResult.Added)
+        settings.setMaxSongsPerGuest(99)
+        assertEquals(com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig.FAIR_PLAY_MAX_LIMIT, settings.maxSongsPerGuest.value)
+    }
+
     @Test fun removeByTokenDropsTheirSongsAndVotes() {
         queue.add(song("1"), "gone", "Gone")
         queue.add(song("2"), "stay", "Stay")
