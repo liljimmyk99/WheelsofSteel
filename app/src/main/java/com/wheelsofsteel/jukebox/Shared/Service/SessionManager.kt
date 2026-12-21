@@ -37,15 +37,51 @@ class SessionManager(
 
     /** Validates a join request and, if allowed, adds the guest. Name rules live here, not in the UI. */
     @Synchronized
-    fun join(code: String, displayName: String): JoinResult {
+    fun join(code: String, displayName: String, deviceId: String = ""): JoinResult {
         val current = state.value ?: return JoinResult.NoSession
         if (RoomCodeGenerator.normalize(code) != current.code) return JoinResult.WrongCode
+        // Kicked wins over locked so a removed guest is told why; a blank device id can never match.
+        if (deviceId.isNotBlank() && deviceId in current.kickedDeviceIds) return JoinResult.Kicked
+        if (current.roomLocked) return JoinResult.Locked
         val name = displayName.trim()
         if (name.isEmpty() || name.length > JukeboxConfig.MAX_NAME_LENGTH) return JoinResult.InvalidName
         if (current.guests.size >= JukeboxConfig.MAX_GUESTS) return JoinResult.Full
-        val guest = Guest(newToken(), name)
+        val guest = Guest(newToken(), name, deviceId.trim().take(JukeboxConfig.MAX_DEVICE_ID_LENGTH))
         state.value = current.copy(guests = current.guests + guest)
         return JoinResult.Joined(guest)
+    }
+
+    /**
+     * Host removes a guest: their token stops working and their device id is remembered so the same
+     * device cannot rejoin this session. Returns false if no such guest. Their songs are removed by the caller (see `QueueManager.removeByToken`).
+     */
+    @Synchronized
+    fun kick(token: String): Boolean {
+        val current = state.value ?: return false
+        val guest = current.guests.firstOrNull { it.token == token } ?: return false
+        state.value = current.copy(
+            guests = current.guests - guest,
+            mutedTokens = current.mutedTokens - token,
+            kickedDeviceIds = if (guest.deviceId.isBlank()) current.kickedDeviceIds else current.kickedDeviceIds + guest.deviceId,
+        )
+        return true
+    }
+
+    /** Host mutes or unmutes a guest: a muted guest stays in but cannot add songs or vote. */
+    @Synchronized
+    fun setMuted(token: String, muted: Boolean) {
+        val current = state.value ?: return
+        if (current.guests.none { it.token == token }) return
+        state.value = current.copy(mutedTokens = if (muted) current.mutedTokens + token else current.mutedTokens - token)
+    }
+
+    /** True if the host muted [token]. */
+    fun isMuted(token: String): Boolean = state.value?.mutedTokens?.contains(token) == true
+
+    /** Host locks or unlocks the room: while locked, [join] answers [JoinResult.Locked]; guests already in are not affected. */
+    @Synchronized
+    fun setRoomLocked(locked: Boolean) {
+        state.value = state.value?.copy(roomLocked = locked) ?: return
     }
 
     /** True if [token] belongs to a guest of the running session (used to authorise the WebSocket). */

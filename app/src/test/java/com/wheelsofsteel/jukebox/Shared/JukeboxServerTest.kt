@@ -69,8 +69,8 @@ class JukeboxServerTest {
         }
     }
 
-    private suspend fun HttpClient.join(code: String, name: String) =
-        post("/api/join") { contentType(ContentType.Application.Json); setBody(JoinRequest(code, name)) }
+    private suspend fun HttpClient.join(code: String, name: String, deviceId: String = "") =
+        post("/api/join") { contentType(ContentType.Application.Json); setBody(JoinRequest(code, name, deviceId)) }
 
     @Test fun servesIndexAndAssetsWithContentType() = server { client ->
         assertEquals("<html>hi</html>", client.get("/").bodyAsText())
@@ -253,5 +253,50 @@ class JukeboxServerTest {
             val removed = withTimeout(2000) { (incoming.receive() as Frame.Text).readText() }
             assertTrue(removed, !removed.contains("Second") && removed.contains("Hey"))
         }
+    }
+
+    @Test fun lockedRoomAnswers423AndKickedDeviceAnswers403() = server { client ->
+        manager.start()
+        val token = client.join("AB3K", "Dev", "dev-1").body<JoinResponse>().token
+        manager.setRoomLocked(true)
+        val locked = client.join("AB3K", "Sam")
+        assertEquals(HttpStatusCode.Locked, locked.status)
+        assertEquals("room_locked", locked.body<ErrorResponse>().error)
+        manager.setRoomLocked(false)
+        manager.kick(token)
+        val kicked = client.join("AB3K", "Dev", "dev-1")
+        assertEquals(HttpStatusCode.Forbidden, kicked.status)
+        assertEquals("kicked", kicked.body<ErrorResponse>().error)
+    }
+
+    @Test fun mutedGuestCannotAddOrVote() = server { client ->
+        manager.start()
+        val token = client.join("AB3K", "Dev").body<JoinResponse>().token
+        queue.add(song, "other", "Sam")
+        manager.setMuted(token, true)
+        val add = client.post("/api/queue") { contentType(ContentType.Application.Json); setBody(AddSongRequest(token, Song(SongSource.LOCAL, "9", "New", "A", 1000))) }
+        assertEquals(HttpStatusCode.Forbidden, add.status)
+        assertEquals("muted", add.body<ErrorResponse>().error)
+        val vote = client.post("/api/vote") { contentType(ContentType.Application.Json); setBody(VoteRequest(token, queue.entries.single().id, 1)) }
+        assertEquals(HttpStatusCode.Forbidden, vote.status)
+        manager.setMuted(token, false)
+        assertEquals(HttpStatusCode.Created, client.post("/api/queue") { contentType(ContentType.Application.Json); setBody(AddSongRequest(token, Song(SongSource.LOCAL, "9", "New", "A", 1000))) }.status)
+    }
+
+    @Test fun kickedGuestGetsKickedMessageAndSocketClosesWhileSongsGoAway() = server { client ->
+        manager.start()
+        val token = client.join("AB3K", "Dev").body<JoinResponse>().token
+        val stayer = client.join("AB3K", "Sam").body<JoinResponse>().token
+        queue.add(song, token, "Dev")
+        client.webSocket("/ws?token=$token") {
+            incoming.receive(); incoming.receive() // session + queue
+            manager.kick(token)
+            queue.removeByToken(token)
+            val texts = mutableListOf<String>()
+            withTimeout(2000) { for (frame in incoming) if (frame is Frame.Text) texts += frame.readText() }
+            assertTrue(texts.contains("""{"type":"kicked"}"""))
+        }
+        assertTrue(queue.entries.isEmpty())
+        assertTrue(manager.isValidToken(stayer))
     }
 }

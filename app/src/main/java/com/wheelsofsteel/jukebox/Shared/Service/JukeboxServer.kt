@@ -105,6 +105,7 @@ fun Application.jukeboxModule(
                 hub.broadcast(Json.encodeToString(SessionUpdate("ended")))
                 hub.closeAll()
             } else {
+                hub.kickUnknown(session.guests.map { it.token }.toSet(), Json.encodeToString(SessionUpdate("kicked")))
                 hub.broadcast(Json.encodeToString(SessionUpdate("session", session.guests.size)))
             }
         }
@@ -128,6 +129,7 @@ fun Application.jukeboxModule(
         post("/api/vote") {
             val request = call.receive<VoteRequest>()
             if (!sessionManager.isValidToken(request.token)) return@post call.respond(HttpStatusCode.Unauthorized, ErrorResponse("bad_token"))
+            if (sessionManager.isMuted(request.token)) return@post call.respond(HttpStatusCode.Forbidden, ErrorResponse("muted"))
             if (queue.vote(request.entryId, request.token, request.vote)) call.respond(HttpStatusCode.NoContent)
             else call.respond(HttpStatusCode.NotFound, ErrorResponse("no_such_song"))
         }
@@ -136,6 +138,7 @@ fun Application.jukeboxModule(
             val request = call.receive<AddSongRequest>()
             val guest = sessionManager.guestFor(request.token)
                 ?: return@post call.respond(HttpStatusCode.Unauthorized, ErrorResponse("bad_token"))
+            if (sessionManager.isMuted(guest.token)) return@post call.respond(HttpStatusCode.Forbidden, ErrorResponse("muted"))
             when (queue.add(request.song, guest.token, guest.name)) {
                 is AddResult.Added -> call.respond(HttpStatusCode.Created) // guests see it via the queue push
                 AddResult.Invalid -> call.respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_song"))
@@ -149,12 +152,14 @@ fun Application.jukeboxModule(
 
         post("/api/join") {
             val request = call.receive<JoinRequest>()
-            when (val result = sessionManager.join(request.code, request.name)) {
+            when (val result = sessionManager.join(request.code, request.name, request.deviceId)) {
                 is JoinResult.Joined -> call.respond(JoinResponse(result.guest.token, result.guest.name))
                 JoinResult.NoSession -> call.respond(HttpStatusCode.Gone, ErrorResponse("no_session"))
                 JoinResult.WrongCode -> call.respond(HttpStatusCode.NotFound, ErrorResponse("wrong_code"))
                 JoinResult.InvalidName -> call.respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_name"))
                 JoinResult.Full -> call.respond(HttpStatusCode.Conflict, ErrorResponse("full"))
+                JoinResult.Locked -> call.respond(HttpStatusCode.Locked, ErrorResponse("room_locked"))
+                JoinResult.Kicked -> call.respond(HttpStatusCode.Forbidden, ErrorResponse("kicked"))
             }
         }
 

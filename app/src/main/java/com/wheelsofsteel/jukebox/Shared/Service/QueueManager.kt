@@ -66,6 +66,21 @@ class QueueManager(
     }
 
     /**
+     * Removes everything a kicked guest left behind: all their entries (with those entries' votes) and the
+     * votes they cast on other people's songs, so a removed guest no longer moves the order. Returns how many entries went.
+     */
+    @Synchronized
+    fun removeByToken(token: String): Int {
+        val current = mutableState.value
+        val gone = current.entries.filter { it.addedByToken == token }.map { it.id }.toSet()
+        mutableState.value = current.copy(
+            entries = current.entries.filterNot { it.id in gone },
+            votes = (current.votes - gone).mapValues { (_, byGuest) -> byGuest - token }.filterValues { it.isNotEmpty() },
+        )
+        return gone.size
+    }
+
+    /**
      * Records a guest's vote on an entry: [vote] is 1, -1, or 0 to take the vote back. One vote per
      * guest per song, so a new vote replaces the old one. False if the entry is unknown or [vote] is not -1, 0 or 1.
      */

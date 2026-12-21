@@ -75,4 +75,18 @@ class QueueTest {
         queue.clear()
         assertTrue(!queue.state.value.locked)
     }
+
+    @Test fun removeByTokenDropsTheirSongsAndVotes() {
+        queue.add(song("1"), "gone", "Gone")
+        queue.add(song("2"), "stay", "Stay")
+        val stay = queue.entries.last().id
+        val gone = queue.entries.first().id
+        queue.vote(gone, "stay", 1)
+        queue.vote(stay, "gone", 1)
+        queue.vote(stay, "other", 1)
+        assertEquals(1, queue.removeByToken("gone"))
+        assertEquals(listOf(stay), queue.entries.map { it.id })
+        assertEquals(1, queue.state.value.score(stay)) // only "other" still counts
+        assertEquals(0, queue.removeByToken("gone"))
+    }
 }

@@ -11,6 +11,7 @@
 | `JoinUrl`, `QrMatrix` | `Shared/Model` | Builds the join address and turns it into a QR module grid (ZXing `core`). |
 | `HostHomeViewModel` | `HostHome/ViewModel` | Exposes `HostHomeState`, starts and ends sessions. |
 | `HostHomeView` | `HostHome/View` | Stateless screen; keeps the screen awake while hosting. |
+| `HostGuestsViewModel` / `HostGuestsView` | `HostGuests/` | The host's guest list (name, Mute/Unmute, Kick with a confirm dialog). |
 
 `JukeboxApp` creates one `SessionManager`, shared by the UI and (from issue #2) the web server.
 
@@ -22,3 +23,10 @@
 - `NetworkAddressProvider` only accepts a Wi-Fi or Ethernet network (cellular is unreachable for guests). If the tablet is itself the hotspot there is no "active network", so it falls back to the hotspot interface (`ap*`, `wlan*`, `swlan*`, `softap*`) and its private IPv4 address. Vendors name that interface differently, so the prefix list may need extending after device tests.
 - With no address, `HostHomeState.needsNetwork` is true and the screen shows `NetworkGuidanceCard` with "Open hotspot settings". Apps cannot turn a hotspot on, so the button opens the system tethering screen (falling back to wireless settings).
 - When the host returns from settings, `HostHomeView` calls `HostHomeViewModel.refreshNetwork()` on resume, so the QR appears without restarting the session. The address is read once per start/resume, not live; switching Wi-Fi mid-session needs the host to leave and return to the app.
+
+## Kick, mute and lock the room (issue #18)
+- `SessionManager.kick(token)` removes the guest, so their token stops working (401 on every call, WebSocket closed after a `kicked` message), and remembers their `deviceId` in `Session.kickedDeviceIds`. `HostGuestsViewModel.kick` then calls `QueueManager.removeByToken` (see queue.md).
+- **Same device is a [Guess]:** the guest page makes a random id once and keeps it in `localStorage`; it is sent with the join. A join with a kicked id gets 403 `kicked`. Clearing site data, private browsing, or another browser gives a new id, so this stops accidents, not a determined guest. A join with no device id can never be matched. The id is kept only in the session (never sent to other guests) and is deleted with it.
+- `setMuted(token, bool)` / `isMuted`: a muted guest stays in the session but gets 403 `muted` on `POST /api/queue` and `/api/vote`.
+- `setRoomLocked(bool)` (switch "Lock the room" in `HostSettingsView`): new joins get 423 `room_locked`; guests already in are untouched. This is separate from the queue lock (#17). A kicked device gets `kicked` even while the room is locked.
+- Mute, kick and lock state lives in `Session`, so a new session starts clean.
