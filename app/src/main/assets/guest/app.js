@@ -1,5 +1,6 @@
 import { timeLabel, nextMode, formatDuration, addErrorMessage, voteAfterTap, looksLikeLink, linkErrorMessage, atLimit, quotaLabel } from "./queue.js";
 import { positionNow, progressLabel, nowPlayingTitle, skipLabel, skipErrorMessage } from "./nowplaying.js";
+import { NEXT_NOTIFICATIONS_ENABLED, createNextWatcher, loadOptIn, saveOptIn } from "./notify.js";
 import { normalizeCode, isValidCode, validateName, joinErrorMessage, deviceId } from "./form.js";
 
 const $ = (id) => document.getElementById(id);
@@ -16,6 +17,29 @@ let locked = false; // the host locked the queue: no adding
 let full = false; // this guest reached the fair-play limit: no adding
 let mode = "position"; // what the time label shows; tapping it cycles (see queue.js)
 let items = [];
+const watchNext = createNextWatcher();
+
+/** Shows the in-page banner, plus a browser notification only if the guest already allowed them. */
+function announceNext(title) {
+  const text = `Your song is next: ${title}`;
+  $("next-banner").textContent = text;
+  $("next-banner").hidden = false;
+  if (loadOptIn() && globalThis.Notification?.permission === "granted") new Notification(text);
+}
+
+/** Shows the opt-in toggle; permission is requested only when the guest switches it on. */
+function setUpNotifyToggle() {
+  if (!NEXT_NOTIFICATIONS_ENABLED) return;
+  const box = $("notify-next");
+  $("notify-row").hidden = false;
+  box.checked = loadOptIn() && globalThis.Notification?.permission === "granted";
+  box.onchange = async () => {
+    const granted = box.checked && globalThis.Notification && (Notification.permission === "granted" || await Notification.requestPermission() === "granted");
+    box.checked = Boolean(granted);
+    saveOptIn(box.checked);
+  };
+}
+setUpNotifyToggle();
 
 /** Builds a list row: song title/artist in `.info`, plus the given action buttons. */
 function row(song, metaText, ...buttons) {
@@ -225,6 +249,10 @@ function connect(token) {
       full = atLimit(update.myCount ?? 0, update.limit ?? 0);
       $("quota-note").textContent = quotaLabel(update.myCount ?? 0, update.limit ?? 0, update.slotFreesInMs);
       $("quota-note").hidden = !$("quota-note").textContent;
+      if (NEXT_NOTIFICATIONS_ENABLED) {
+        if (watchNext(update.mineIsNext)) announceNext(items[0]?.entry.song.title ?? "");
+        if (update.mineIsNext !== true) $("next-banner").hidden = true;
+      }
       document.querySelectorAll("button.add").forEach((button) => { button.disabled = locked || full; });
       renderQueue();
     } else {

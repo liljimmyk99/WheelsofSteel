@@ -61,4 +61,7 @@ button.secondary { margin-top: 1rem; color: var(--ink); background: transparent;
 .now-title { font-size: 1.25rem; font-weight: 600; overflow-wrap: anywhere; }
 .now .meta { font-size: 0.875rem; }
 .now progress { display: block; width: 100%; height: 0.75rem; margin: 0.5rem 0 0.25rem; accent-color: var(--accent); }
+.banner { padding: 0.75rem 1rem; font-weight: 600; border: 2px solid var(--accent); border-radius: 0.75rem; }
+.check { display: flex; align-items: center; gap: 0.75rem; min-height: 3rem; margin: 0.5rem 0; }
+.check input { width: 1.5rem; height: 1.5rem; margin: 0; }
 [hidden] { display: none; }

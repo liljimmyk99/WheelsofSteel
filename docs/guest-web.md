@@ -38,3 +38,6 @@ The queue push's `myCount`, `limit` and `slotFreesInMs` feed `quotaLabel` / `atL
 
 ## Skip by vote (issue #20)
 `#skip` on the now playing card is shown only while a song plays and `skipEnabled` is true. `skipLabel` (`nowplaying.js`) gives "Vote to skip (2 of 4)" or, after voting, "Take back skip vote (2 of 4)". A tap posts `/api/skip`; the new tally arrives by push, and errors go through `skipErrorMessage` into `#search-note`.
+
+## "Your song is next" notice (issue #21, [Guess])
+Optional (spec story 10 is a [Guess]). The queue push's `mineIsNext` goes through `createNextWatcher` (`notify.js`), which fires only when it flips false to true, never on the first push. Then `#next-banner` (`role="status"`, no focus change) shows "Your song is next: title" and hides again when it stops being true. A browser `Notification` is added only if the guest ticked **Notify me when my song is next** (`#notify-next`, off by default, saved in localStorage with a safe fallback) and permission is `granted`. Permission is requested only when the guest ticks the box. Set `NEXT_NOTIFICATIONS_ENABLED` in `notify.js` to false to remove the whole feature.

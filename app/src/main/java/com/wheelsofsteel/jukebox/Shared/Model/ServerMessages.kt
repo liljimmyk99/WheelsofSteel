@@ -23,7 +23,7 @@ import kotlinx.serialization.Serializable
 /**
  * Pushed to every guest on each queue change (and once on connect): the whole queue, in play order, and whether the host [locked] it.
  * The last three are this guest's own fair-play info: [myCount] songs queued, the host's [limit] (0 = no limit) and
- * [slotFreesInMs] until their next song starts (null if none queued).
+ * [slotFreesInMs] until their next song starts (null if none queued). [mineIsNext] is true while the song that plays next is theirs.
  */
 @Serializable data class QueueUpdate(
     val items: List<QueueItem>,
@@ -32,6 +32,7 @@ import kotlinx.serialization.Serializable
     val myCount: Int = 0,
     val limit: Int = 0,
     val slotFreesInMs: Long? = null,
+    val mineIsNext: Boolean = false,
 )
 
 /** Body of `POST /api/vote`: [vote] is 1 (up), -1 (down) or 0 (remove my vote). */
