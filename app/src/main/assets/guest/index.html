@@ -24,6 +24,13 @@
       <p class="lead">You're in, <strong id="joined-name"></strong>.</p>
       <p id="status" aria-live="polite"></p>
 
+      <section id="now-playing" class="now" aria-label="Now playing">
+        <p id="now-title" class="now-title" aria-live="polite">Nothing playing yet</p>
+        <p id="now-artist" class="meta"></p>
+        <progress id="now-progress" max="1" value="0" aria-label="Song progress" hidden></progress>
+        <p id="now-time" class="meta"></p>
+      </section>
+
       <form id="search-form" role="search" novalidate>
         <label for="search">Find a song on the tablet, or paste a YouTube link</label>
         <input id="search" type="search" autocomplete="off" placeholder="Song, artist or YouTube link">

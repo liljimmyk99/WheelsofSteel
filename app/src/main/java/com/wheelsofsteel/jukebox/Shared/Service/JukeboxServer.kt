@@ -9,6 +9,8 @@ import com.wheelsofsteel.jukebox.Shared.Model.JoinResult
 import com.wheelsofsteel.jukebox.Shared.Model.LibraryPage
 import com.wheelsofsteel.jukebox.Shared.Model.LinkRequest
 import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
+import com.wheelsofsteel.jukebox.Shared.Model.NowPlaying
+import com.wheelsofsteel.jukebox.Shared.Model.NowPlayingUpdate
 import com.wheelsofsteel.jukebox.Shared.Model.Ordering
 import com.wheelsofsteel.jukebox.Shared.Model.PlayTimeEstimate
 import com.wheelsofsteel.jukebox.Shared.Model.QueueUpdate
@@ -119,6 +121,9 @@ fun Application.jukeboxModule(
         }
     }
 
+    // Guests mirror the tablet: push every change of the current song or pause state at once.
+    playback?.let { manager -> launch { manager.state.collect { hub.broadcast(nowPlayingJson(it)) } } }
+
     routing {
         post("/api/vote") {
             val request = call.receive<VoteRequest>()
@@ -191,6 +196,7 @@ fun Application.jukeboxModule(
             try {
                 sessionManager.session.value?.let { send(Frame.Text(Json.encodeToString(SessionUpdate("session", it.guests.size)))) }
                 send(Frame.Text(queueJson(queue, playback, token)))
+                playback?.let { send(Frame.Text(nowPlayingJson(it.state.value))) }
                 for (ignored in incoming) Unit // M1 guests only listen; keep the socket open until it closes
             } finally {
                 hub.remove(this)
@@ -210,3 +216,8 @@ private fun queueJson(queue: QueueManager, playback: PlaybackManager?, token: St
     val state = queue.state.value // one snapshot, so order and scores always match
     return Json { encodeDefaults = true }.encodeToString(QueueUpdate(PlayTimeEstimate.items(Ordering.order(state), state, token, playback?.state?.value?.remainingAt(System.currentTimeMillis()) ?: 0)))
 }
+
+/** What guests see of [state]: the song, whether it plays, and the position right now. The host's notice is not sent. */
+private fun nowPlayingJson(state: NowPlaying): String = Json { encodeDefaults = true }.encodeToString(
+    NowPlayingUpdate(state.entry?.song, state.isPlaying, state.positionAt(System.currentTimeMillis())),
+)
