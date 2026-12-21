@@ -17,6 +17,7 @@ import com.wheelsofsteel.jukebox.Shared.Service.QueueManager
 import com.wheelsofsteel.jukebox.Shared.Service.YouTubeLinkResolver
 import com.wheelsofsteel.jukebox.Shared.Model.AddSongRequest
 import com.wheelsofsteel.jukebox.Shared.Model.VoteRequest
+import com.wheelsofsteel.jukebox.Shared.Service.HostSettings
 import com.wheelsofsteel.jukebox.Shared.Service.SessionManager
 import com.wheelsofsteel.jukebox.Shared.Service.jukeboxModule
 import io.ktor.client.HttpClient
@@ -47,7 +48,8 @@ class JukeboxServerTest {
     private val manager = SessionManager(newCode = { "AB3K" })
     private val song = Song(SongSource.LOCAL, "1", "Hey", "Band", 1000)
     private val source = object : MusicSource { override suspend fun search(query: String) = listOf(song) }
-    private val queue = QueueManager()
+    private val settings = HostSettings()
+    private val queue = QueueManager(settings = settings)
     private var youtubeReply = { _: String -> "{\"items\":[{\"id\":\"dQw4w9WgXcQ\",\"snippet\":{\"title\":\"Song\",\"channelTitle\":\"C\"},\"contentDetails\":{\"duration\":\"PT1M\"},\"status\":{\"embeddable\":true}}]}" }
     private val youtube = YouTubeLinkResolver("KEY") { youtubeReply(it) }
     private val library = object : BrowsableSource {
@@ -109,7 +111,7 @@ class JukeboxServerTest {
         val token = client.join("AB3K", "Dev").body<JoinResponse>().token
         client.webSocket("/ws?token=$token") {
             assertEquals("""{"type":"session","guests":1}""", (incoming.receive() as Frame.Text).readText())
-            assertEquals("""{"items":[],"type":"queue","locked":false}""", (incoming.receive() as Frame.Text).readText())
+            assertEquals("""{"items":[],"type":"queue","locked":false,"myCount":0,"limit":0,"slotFreesInMs":null}""", (incoming.receive() as Frame.Text).readText())
             client.join("AB3K", "Sam")
             assertEquals("""{"type":"session","guests":2}""", withTimeout(2000) { (incoming.receive() as Frame.Text).readText() })
             manager.end()
@@ -236,6 +238,22 @@ class JukeboxServerTest {
             val refused = client.post("/api/queue") { contentType(ContentType.Application.Json); setBody(AddSongRequest(token, song)) }
             assertEquals(HttpStatusCode.Locked, refused.status)
             assertEquals("queue_locked", refused.body<ErrorResponse>().error)
+        }
+    }
+
+    @Test fun fairPlayLimitAnswers409AndPushesTheGuestsCount() = server { client ->
+        manager.start()
+        val token = client.join("AB3K", "Dev").body<JoinResponse>().token
+        settings.setFairPlayEnabled(true); settings.setMaxSongsPerGuest(1)
+        client.webSocket("/ws?token=$token") {
+            incoming.receive(); incoming.receive() // session + queue
+            assertEquals(HttpStatusCode.Created, client.post("/api/queue") { contentType(ContentType.Application.Json); setBody(AddSongRequest(token, song)) }.status)
+            val pushed = withTimeout(2000) { (incoming.receive() as Frame.Text).readText() }
+            assertTrue(pushed, pushed.contains("\"myCount\":1") && pushed.contains("\"limit\":1") && pushed.contains("\"slotFreesInMs\":0"))
+            val other = Song(SongSource.LOCAL, "2", "Second", "Band", 1000)
+            val refused = client.post("/api/queue") { contentType(ContentType.Application.Json); setBody(AddSongRequest(token, other)) }
+            assertEquals(HttpStatusCode.Conflict, refused.status)
+            assertEquals("limit_reached", refused.body<ErrorResponse>().error)
         }
     }
 

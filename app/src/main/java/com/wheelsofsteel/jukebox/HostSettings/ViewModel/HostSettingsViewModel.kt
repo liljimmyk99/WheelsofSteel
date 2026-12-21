@@ -38,6 +38,18 @@ class HostSettingsViewModel(private val settings: HostSettings, private val queu
         if (enabled) queueManager.removeBlocked()
     }
 
+    /** Whether the fair-play limit is on. */
+    val fairPlayEnabled: StateFlow<Boolean> = settings.fairPlayEnabled
+
+    /** The songs-per-guest number. */
+    val maxSongsPerGuest: StateFlow<Int> = settings.maxSongsPerGuest
+
+    /** The host flips the fair-play switch. Songs already queued stay either way. */
+    fun setFairPlay(enabled: Boolean) = settings.setFairPlayEnabled(enabled)
+
+    /** The host taps minus or plus ([delta] -1 or 1); the setting keeps the number in range. */
+    fun changeMaxSongs(delta: Int) = settings.setMaxSongsPerGuest(settings.maxSongsPerGuest.value + delta)
+
     /** The host flips the autoplay switch. */
     fun setAutoplay(enabled: Boolean) = settings.setAutoplayEnabled(enabled)
 }

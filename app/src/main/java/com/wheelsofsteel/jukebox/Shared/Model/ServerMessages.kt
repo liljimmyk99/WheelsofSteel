@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
 /** Successful join: the guest keeps [token] and uses it to open the WebSocket. */
 @Serializable data class JoinResponse(val token: String, val name: String)
 
-/** Error body; [error] is one of `no_session`, `wrong_code`, `invalid_name`, `full`, `room_locked`, `kicked`, `muted`. */
+/** Error body; [error] is one of `no_session`, `wrong_code`, `invalid_name`, `full`, `room_locked`, `kicked`, `muted`, `limit_reached`. */
 @Serializable data class ErrorResponse(val error: String)
 
 /** Pushed to every connected guest when the session changes. [type] is `session`, `ended`, or `kicked` (sent only to the removed guest, then their socket closes). */
@@ -20,8 +20,19 @@ import kotlinx.serialization.Serializable
 /** Body of `POST /api/queue`: the song a guest wants to add. */
 @Serializable data class AddSongRequest(val token: String, val song: Song)
 
-/** Pushed to every guest on each queue change (and once on connect): the whole queue, in play order, and whether the host [locked] it. */
-@Serializable data class QueueUpdate(val items: List<QueueItem>, val type: String = "queue", val locked: Boolean = false)
+/**
+ * Pushed to every guest on each queue change (and once on connect): the whole queue, in play order, and whether the host [locked] it.
+ * The last three are this guest's own fair-play info: [myCount] songs queued, the host's [limit] (0 = no limit) and
+ * [slotFreesInMs] until their next song starts (null if none queued).
+ */
+@Serializable data class QueueUpdate(
+    val items: List<QueueItem>,
+    val type: String = "queue",
+    val locked: Boolean = false,
+    val myCount: Int = 0,
+    val limit: Int = 0,
+    val slotFreesInMs: Long? = null,
+)
 
 /** Body of `POST /api/vote`: [vote] is 1 (up), -1 (down) or 0 (remove my vote). */
 @Serializable data class VoteRequest(val token: String, val entryId: String, val vote: Int)

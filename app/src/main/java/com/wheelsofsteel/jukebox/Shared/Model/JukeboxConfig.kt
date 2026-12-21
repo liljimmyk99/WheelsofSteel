@@ -31,6 +31,16 @@ object JukeboxConfig {
     /** Whether the explicit filter is on when the app starts. [Guess] off, the host opts in. */
     const val EXPLICIT_FILTER_DEFAULT = false
 
+    /** Whether fair-play limits are on when the app starts. [Guess] off, the host opts in. */
+    const val FAIR_PLAY_ENABLED_DEFAULT = false
+
+    /** Songs one guest may have queued when the limit is on. [Guess] 3 (spec default, unconfirmed). */
+    const val FAIR_PLAY_DEFAULT_LIMIT = 3
+
+    /** Range the host can pick the limit from. [Guess] */
+    const val FAIR_PLAY_MIN_LIMIT = 1
+    const val FAIR_PLAY_MAX_LIMIT = 10
+
     /** Most library songs autoplay holds in its shuffle pool, so a huge library cannot use much memory. */
     const val AUTOPLAY_POOL_MAX = 2000
 }

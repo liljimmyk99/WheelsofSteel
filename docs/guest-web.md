@@ -32,3 +32,6 @@ The queue push carries `locked`. While true, the guest page shows a note and dis
 - `deviceId(storage)` in `form.js` creates a random 32-hex id once and keeps it in `localStorage` under `jukebox-device`; it is sent with `POST /api/join`. If storage is blocked it falls back to an id that lasts one page load. Clearing storage or private mode gives a new id, which bypasses a kick.
 - Join errors `room_locked` and `kicked` have their own text (`joinErrorMessage`). A `{"type":"kicked"}` WebSocket message shows the "removed from this session" view and stops reconnecting.
 - 403 `muted` on adding or voting shows the message from `addErrorMessage`.
+
+## Fair-play limit (issue #19)
+The queue push's `myCount`, `limit` and `slotFreesInMs` feed `quotaLabel` / `atLimit` in `queue.js`. `#quota-note` shows "2 of 3 songs queued." and, at the limit, "A slot frees in about N min." (`formatWait`). At the limit every **Add** button is disabled; a 409 `limit_reached` is explained by `addErrorMessage`.

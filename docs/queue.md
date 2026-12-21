@@ -30,3 +30,9 @@ Guest page --POST /api/queue--> JukeboxServer --add()--> QueueManager (StateFlow
 
 ## Removing a kicked guest's songs (issue #18)
 `QueueManager.removeByToken(token)` drops every entry the guest added (and those entries' votes) and also the votes they cast on other songs, so a removed guest no longer moves the order. The change goes out as a normal queue push.
+
+## Fair-play limit (issue #19)
+- Host switch "Limit songs per guest" plus a minus/plus number (`HostSettings.fairPlayEnabled`, `maxSongsPerGuest`; `HostSettingsView` > `MaxSongsRowView`). **[Guess]** defaults in `JukeboxConfig`: off (`FAIR_PLAY_ENABLED_DEFAULT`), 3 songs (`FAIR_PLAY_DEFAULT_LIMIT`), range 1..10.
+- `QueueManager.add` returns `AddResult.LimitReached` (server 409 `limit_reached`) when the guest already has `limit` entries queued. Counting is in the pure `FairPlay` model (by guest token; autoplay entries never count). Turning the limit on or down never removes songs already queued; the guest just cannot add until under the limit.
+- The song that is playing has already left the queue, so it does not count: a slot frees the moment a guest's next song starts. `FairPlay.slotFreesInMs` is therefore the estimated start of the guest's first queued entry (`PlayTimeEstimate`).
+- Each guest's queue push carries `myCount`, `limit`, `slotFreesInMs`; changing the setting re-pushes (`QueueManager.fairPlayLimitChanges`).

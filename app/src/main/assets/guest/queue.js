@@ -37,9 +37,20 @@ export function addErrorMessage(error) {
     case "queue_full": return "The queue is full right now.";
     case "invalid_song": return "That song can't be added.";
     case "explicit": return "The host has turned off explicit songs.";
+    case "limit_reached": return "You've reached the host's limit of songs per guest. Wait for one of yours to play.";
     case "muted": return "The host has muted you, so you can't add songs or vote.";
     default: return "Couldn't add the song. Check your connection and try again.";
   }
+}
+
+/** True when the host's fair-play [limit] (0 = none) is reached by [count] queued songs. */
+export const atLimit = (count, limit) => limit > 0 && count >= limit;
+
+/** "2 of 3 songs queued", plus when a slot frees once the limit is reached; empty when there is no limit. */
+export function quotaLabel(count, limit, slotFreesInMs) {
+  if (limit <= 0) return "";
+  const base = `${count} of ${limit} ${limit === 1 ? "song" : "songs"} queued.`;
+  return atLimit(count, limit) && slotFreesInMs != null ? `${base} A slot frees in ${formatWait(slotFreesInMs)}.` : base;
 }
 
 /** The vote to send when a guest taps up (1) or down (-1): tapping your current vote again takes it back (0). */

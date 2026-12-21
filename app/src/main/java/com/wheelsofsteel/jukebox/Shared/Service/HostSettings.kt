@@ -21,4 +21,20 @@ class HostSettings {
 
     /** Turns the explicit filter on or off. */
     fun setExplicitFilterEnabled(enabled: Boolean) { explicitFilter.value = enabled }
+
+    private val fairPlay = MutableStateFlow(JukeboxConfig.FAIR_PLAY_ENABLED_DEFAULT)
+
+    /** Cap how many songs one guest can have queued (see `FairPlay`). */
+    val fairPlayEnabled: StateFlow<Boolean> = fairPlay
+
+    /** Turns the fair-play limit on or off. */
+    fun setFairPlayEnabled(enabled: Boolean) { fairPlay.value = enabled }
+
+    private val maxSongs = MutableStateFlow(JukeboxConfig.FAIR_PLAY_DEFAULT_LIMIT)
+
+    /** The number of songs per guest used while the limit is on. */
+    val maxSongsPerGuest: StateFlow<Int> = maxSongs
+
+    /** Sets the per-guest limit, kept within the allowed range. */
+    fun setMaxSongsPerGuest(value: Int) { maxSongs.value = value.coerceIn(JukeboxConfig.FAIR_PLAY_MIN_LIMIT, JukeboxConfig.FAIR_PLAY_MAX_LIMIT) }
 }

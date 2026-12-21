@@ -1,4 +1,4 @@
-import { timeLabel, nextMode, formatDuration, addErrorMessage, voteAfterTap, looksLikeLink, linkErrorMessage } from "./queue.js";
+import { timeLabel, nextMode, formatDuration, addErrorMessage, voteAfterTap, looksLikeLink, linkErrorMessage, atLimit, quotaLabel } from "./queue.js";
 import { positionNow, progressLabel, nowPlayingTitle } from "./nowplaying.js";
 import { normalizeCode, isValidCode, validateName, joinErrorMessage, deviceId } from "./form.js";
 
@@ -13,6 +13,7 @@ function show(name) {
 
 let token = null;
 let locked = false; // the host locked the queue: no adding
+let full = false; // this guest reached the fair-play limit: no adding
 let mode = "position"; // what the time label shows; tapping it cycles (see queue.js)
 let items = [];
 
@@ -112,7 +113,7 @@ async function addSong(song, button) {
   } catch {
     $("search-note").textContent = addErrorMessage();
   }
-  button.disabled = locked;
+  button.disabled = locked || full;
 }
 
 /** Builds the result row with an Add button; shared by search results and the library list. */
@@ -122,7 +123,7 @@ function songRow(song) {
   add.className = "add";
   add.textContent = "Add";
   add.setAttribute("aria-label", `Add ${song.title} by ${song.artist}`);
-  add.disabled = locked;
+  add.disabled = locked || full;
   add.onclick = () => addSong(song, add);
   return row(song, `${song.artist} · ${formatDuration(song.durationMs)}`, add);
 }
@@ -208,7 +209,10 @@ function connect(token) {
       items = update.items;
       locked = update.locked === true;
       $("lock-note").hidden = !locked;
-      document.querySelectorAll("button.add").forEach((button) => { button.disabled = locked; });
+      full = atLimit(update.myCount ?? 0, update.limit ?? 0);
+      $("quota-note").textContent = quotaLabel(update.myCount ?? 0, update.limit ?? 0, update.slotFreesInMs);
+      $("quota-note").hidden = !$("quota-note").textContent;
+      document.querySelectorAll("button.add").forEach((button) => { button.disabled = locked || full; });
       renderQueue();
     } else {
       const n = update.guests;

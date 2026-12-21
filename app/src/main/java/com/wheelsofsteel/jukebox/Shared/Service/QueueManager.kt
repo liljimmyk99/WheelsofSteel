@@ -2,6 +2,7 @@ package com.wheelsofsteel.jukebox.Shared.Service
 
 import com.wheelsofsteel.jukebox.Shared.Model.AddResult
 import com.wheelsofsteel.jukebox.Shared.Model.ExplicitFilter
+import com.wheelsofsteel.jukebox.Shared.Model.FairPlay
 import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
 import com.wheelsofsteel.jukebox.Shared.Model.OrderMode
 import com.wheelsofsteel.jukebox.Shared.Model.Ordering
@@ -9,8 +10,10 @@ import com.wheelsofsteel.jukebox.Shared.Model.QueueEntry
 import com.wheelsofsteel.jukebox.Shared.Model.QueueState
 import com.wheelsofsteel.jukebox.Shared.Model.Song
 import java.util.UUID
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 
 /**
  * The shared queue with its votes and order mode. The tablet is the single source of truth; the
@@ -41,11 +44,18 @@ class QueueManager(
         ) return AddResult.Invalid
         if (blocks(song)) return AddResult.Explicit
         if (current.entries.any { it.song.id == song.id }) return AddResult.Duplicate
+        if (FairPlay.atLimit(current.entries, guestToken, fairPlayLimit)) return AddResult.LimitReached
         if (current.entries.size >= JukeboxConfig.MAX_QUEUE_SIZE) return AddResult.QueueFull
         val entry = QueueEntry(newId(), song, guestName, now(), guestToken)
         mutableState.value = current.copy(entries = current.entries + entry)
         return AddResult.Added(entry)
     }
+
+    /** The per-guest limit right now, 0 when fair play is off. Lowering it never removes songs already queued. */
+    val fairPlayLimit: Int get() = if (settings.fairPlayEnabled.value) settings.maxSongsPerGuest.value else 0
+
+    /** Emits the limit whenever the host changes it, so guests' counts can be re-pushed. */
+    fun fairPlayLimitChanges(): Flow<Int> = combine(settings.fairPlayEnabled, settings.maxSongsPerGuest) { _, _ -> fairPlayLimit }
 
     /** True if [song] must not be offered or queued right now: the explicit filter is on and it looks explicit. */
     fun blocks(song: Song): Boolean = settings.explicitFilterEnabled.value && ExplicitFilter.isExplicit(song)

@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.wheelsofsteel.jukebox.HostSettings.View.components.MaxSongsRowView
 import com.wheelsofsteel.jukebox.HostSettings.View.components.SwitchRowView
 import com.wheelsofsteel.jukebox.HostSettings.ViewModel.HostSettingsViewModel
 import com.wheelsofsteel.jukebox.R
@@ -25,7 +26,9 @@ fun HostSettingsView(viewModel: HostSettingsViewModel, modifier: Modifier = Modi
         viewModel.autoplayEnabled.collectAsStateWithLifecycle().value, viewModel::setAutoplay,
         viewModel.explicitFilterEnabled.collectAsStateWithLifecycle().value, viewModel::setExplicitFilter,
         viewModel.queueLocked.collectAsStateWithLifecycle().value, viewModel::setQueueLocked,
-        viewModel.roomLocked.collectAsStateWithLifecycle().value, viewModel::setRoomLocked, modifier,
+        viewModel.roomLocked.collectAsStateWithLifecycle().value, viewModel::setRoomLocked,
+        viewModel.fairPlayEnabled.collectAsStateWithLifecycle().value, viewModel::setFairPlay,
+        viewModel.maxSongsPerGuest.collectAsStateWithLifecycle().value, viewModel::changeMaxSongs, modifier,
     )
 }
 
@@ -40,6 +43,10 @@ fun HostSettingsContent(
     onQueueLocked: (Boolean) -> Unit,
     roomLocked: Boolean,
     onRoomLocked: (Boolean) -> Unit,
+    fairPlay: Boolean,
+    onFairPlay: (Boolean) -> Unit,
+    maxSongs: Int,
+    onMaxSongs: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -48,5 +55,7 @@ fun HostSettingsContent(
         SwitchRowView(stringResource(R.string.settings_explicit), stringResource(R.string.settings_explicit_help), explicitFilter, onExplicitFilter)
         SwitchRowView(stringResource(R.string.settings_lock), stringResource(R.string.settings_lock_help), queueLocked, onQueueLocked)
         SwitchRowView(stringResource(R.string.settings_room_lock), stringResource(R.string.settings_room_lock_help), roomLocked, onRoomLocked)
+        SwitchRowView(stringResource(R.string.settings_fair_play), stringResource(R.string.settings_fair_play_help), fairPlay, onFairPlay)
+        if (fairPlay) MaxSongsRowView(maxSongs, onMaxSongs)
     }
 }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ordinal, formatWait, nextMode, timeLabel, formatDuration, addErrorMessage, voteAfterTap, looksLikeLink, linkErrorMessage } from "../../main/assets/guest/queue.js";
+import { ordinal, formatWait, nextMode, timeLabel, formatDuration, addErrorMessage, voteAfterTap, looksLikeLink, linkErrorMessage, atLimit, quotaLabel } from "../../main/assets/guest/queue.js";
 
 test("ordinal handles teens and endings", () => {
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal), ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"]);
@@ -43,4 +43,22 @@ test("only web links are looked up, everything else is searched", () => {
   assert.equal(looksLikeLink(" https://youtu.be/dQw4w9WgXcQ "), true);
   assert.equal(looksLikeLink("youtube rick"), false);
   assert.match(linkErrorMessage("invalid_link"), /YouTube video link/);
+});
+
+test("quotaLabel shows the count, and when a slot frees once at the limit", () => {
+  assert.equal(quotaLabel(1, 0, null), "");
+  assert.equal(quotaLabel(2, 3, 60000), "2 of 3 songs queued.");
+  assert.equal(quotaLabel(3, 3, 8 * 60000), "3 of 3 songs queued. A slot frees in about 8 min.");
+  assert.equal(quotaLabel(1, 1, 10000), "1 of 1 song queued. A slot frees in under a minute.");
+  assert.equal(quotaLabel(3, 3, null), "3 of 3 songs queued.");
+});
+
+test("atLimit needs a limit", () => {
+  assert.equal(atLimit(5, 0), false);
+  assert.equal(atLimit(2, 3), false);
+  assert.equal(atLimit(3, 3), true);
+});
+
+test("addErrorMessage explains limit_reached", () => {
+  assert.match(addErrorMessage("limit_reached"), /limit/);
 });
