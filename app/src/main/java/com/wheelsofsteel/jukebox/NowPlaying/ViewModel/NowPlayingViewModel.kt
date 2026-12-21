@@ -1,0 +1,31 @@
+package com.wheelsofsteel.jukebox.NowPlaying.ViewModel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.wheelsofsteel.jukebox.NowPlaying.Model.NowPlayingState
+import com.wheelsofsteel.jukebox.Shared.Service.PlaybackManager
+import com.wheelsofsteel.jukebox.Shared.Service.QueueManager
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
+
+/** Drives the now playing section: combines what is playing and the queue into [state], refreshed every second so the progress bar moves. */
+class NowPlayingViewModel(
+    private val playbackManager: PlaybackManager,
+    queueManager: QueueManager,
+    now: () -> Long = System::currentTimeMillis,
+) : ViewModel() {
+    /** A tick every second, only collected while the screen is visible (see [SharingStarted.WhileSubscribed]). */
+    private val ticks = flow { while (true) { emit(Unit); delay(1000) } }
+
+    /** Observable screen state, like an `@Published` property. */
+    val state: StateFlow<NowPlayingState> = combine(playbackManager.state, queueManager.state, ticks) { playing, queue, _ ->
+        NowPlayingState.from(playing, queue, now())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), NowPlayingState())
+
+    /** The host has read the notice. */
+    fun dismissNotice() = playbackManager.clearNotice()
+}

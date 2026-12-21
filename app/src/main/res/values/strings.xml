@@ -21,6 +21,12 @@
     <string name="queue_move_up">Move up</string>
     <string name="queue_move_down">Move down</string>
     <string name="playback_failed">Couldn\'t play “%1$s”, so it was skipped.</string>
+    <string name="album_art">Album art for %1$s</string>
+    <string name="progress_description">%1$s of %2$s</string>
+    <string name="up_next">Up next</string>
+    <string name="queue_row_title_artist">%1$s · %2$s</string>
+    <string name="nothing_playing">Nothing playing. Add a song to start the music.</string>
+    <string name="dismiss">Dismiss</string>
     <plurals name="guest_count">
         <item quantity="one">%d guest joined</item>
         <item quantity="other">%d guests joined</item>

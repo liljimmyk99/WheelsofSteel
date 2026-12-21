@@ -11,3 +11,9 @@
 
 ## Not covered by unit tests
 Lock-screen controls, Doze survival and the <1 s gap need a device. The Notification's "next" button only exists while the next song is local and already loaded.
+
+## Now playing screen (`NowPlaying/`)
+- `NowPlayingViewModel` combines `PlaybackManager.state` and the queue with a one-second tick into `NowPlayingState` (title, artist, progress, next 3 songs, host notice). The mapping is the pure `NowPlayingState.from`, unit tested.
+- `NowPlayingView` is shown inside `HostHomeView` above the queue. Components (`NowPlaying/View/components`): `AlbumArtView` (MediaStore thumbnail for local songs, a letter tile otherwise), `ProgressBarView`, `UpNextView`. The room code stays in `HostHomeView` (it is already large at the top of the same screen), so it is not repeated.
+- A skipped-song notice from `PlaybackManager.fail` shows above the player with a Dismiss button.
+- YouTube songs have no video slot yet; the YouTube player (issue #12) fills it.
