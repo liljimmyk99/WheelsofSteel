@@ -33,18 +33,21 @@ class QueueManager(
     /** The queue in play order right now (applies the order mode). */
     val entries: List<QueueEntry> get() = Ordering.order(mutableState.value)
 
-    /** Adds [song] for the guest ([guestToken], [guestName]) after validating it; the client's song data is not trusted. */
+    /**
+     * Adds [song] for the guest ([guestToken], [guestName]) after validating it; the client's song data is not trusted.
+     * [byHost] is the host adding from the tablet: the lock and the fair-play limit are for guests, so they are skipped.
+     */
     @Synchronized
-    fun add(song: Song, guestToken: String, guestName: String): AddResult {
+    fun add(song: Song, guestToken: String, guestName: String, byHost: Boolean = false): AddResult {
         val current = mutableState.value
-        if (current.locked) return AddResult.Locked
+        if (current.locked && !byHost) return AddResult.Locked
         if (song.sourceId.isBlank() || song.title.isBlank() ||
             song.title.length > JukeboxConfig.MAX_TEXT_LENGTH || song.artist.length > JukeboxConfig.MAX_TEXT_LENGTH ||
             song.durationMs <= 0
         ) return AddResult.Invalid
         if (blocks(song)) return AddResult.Explicit
         if (current.entries.any { it.song.id == song.id }) return AddResult.Duplicate
-        if (FairPlay.atLimit(current.entries, guestToken, fairPlayLimit)) return AddResult.LimitReached
+        if (!byHost && FairPlay.atLimit(current.entries, guestToken, fairPlayLimit)) return AddResult.LimitReached
         if (current.entries.size >= JukeboxConfig.MAX_QUEUE_SIZE) return AddResult.QueueFull
         val entry = QueueEntry(newId(), song, guestName, now(), guestToken)
         mutableState.value = current.copy(entries = current.entries + entry)

@@ -13,7 +13,7 @@ Guest page --POST /api/queue--> JukeboxServer --add()--> QueueManager (StateFlow
 - `PlayTimeEstimate.startsInMs`: sum of the durations of the songs ahead. Nothing plays in this milestone, so there is no "rest of the current song" term yet; playback (M3) adds it. The server sends it per row (`startsInMs`) so the guest page does no maths.
 - Every change pushes the whole queue (simple, well inside the 2 s target at party size), and a guest gets the current queue when its socket connects.
 - Pushes are built per guest (`GuestHub.broadcastPerGuest`) because each guest also gets their own vote (`myVote`). Tokens are never in the payload.
-- `JukeboxApp` owns the `QueueManager` so the host screen can share it later.
+- `JukeboxApp` owns the `QueueManager`, so the host screen and the server share one queue.
 
 ## Voting and order
 - `QueueState` (`Shared/Model/Ordering.kt`) = base order of entries + votes (entry id -> guest token -> +1/-1) + `OrderMode`. `Ordering.order` is the one place the play order is decided; it is pure and unit-tested (`OrderingTest`).
@@ -39,3 +39,18 @@ Guest page --POST /api/queue--> JukeboxServer --add()--> QueueManager (StateFlow
 
 ## "Your song is next" (issue #21, [Guess])
 `NextUp.isMine(entries, token)` (`Shared/Model/NextUp.kt`) is true when the first entry in play order, the song after the current one, was added by that guest. Autoplay entries and blank tokens never match. `queueJson` puts the result in each guest's `mineIsNext`; tokens are never sent.
+
+## Host adds songs (issue #72)
+The host can add songs from the tablet, the same two ways guests can: search the tablet library, or paste a YouTube link.
+```
+HostQueueView "Add a song" button -> AddSongDialog (HostQueue/View/components/AddSongDialog)
+   search(query) --> HostQueueViewModel --> MusicSourceRegistry.search (explicit songs hidden via QueueManager.blocks)
+   addLink(url)  --> HostQueueViewModel --> YouTubeLinkResolver.videoId / resolve
+   add(song)     --> HostQueueViewModel --> QueueManager.add(song, "", JukeboxConfig.HOST_NAME, byHost = true)
+                                                 |
+                                                 +--> normal queue push to every guest
+```
+- `byHost = true` skips the queue lock and the fair-play limit (those exist to hold guests back). The explicit filter, duplicate check and `MAX_QUEUE_SIZE` still apply. Unit-tested in `QueueTest.hostAddSkipsLockAndFairPlayButNotOtherChecks`.
+- Host entries carry a blank token, which `FairPlay`, `NextUp` and kicking already ignore. They show `JukeboxConfig.HOST_NAME` (**[Guess]** "Host") as the adder.
+- The dialog's results, busy state and result message live in `HostAddSongState`, exposed as `HostQueueViewModel.addSong`; the message is a live region so TalkBack reads it. Closing the dialog calls `resetAddSong()`.
+- The YouTube checks are the same as the guest `/api/link` route: no API key in the build, no internet, or a video that can't play embedded each show their own message.
