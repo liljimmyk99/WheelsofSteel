@@ -21,8 +21,8 @@ import kotlinx.coroutines.launch
 /** Application object; holds the app-wide services so the UI and the web server share one session. */
 class JukeboxApp : Application() {
     val sessionManager = SessionManager()
-    val queueManager = QueueManager()
     val hostSettings = HostSettings()
+    val queueManager = QueueManager(settings = hostSettings)
     val playbackManager = PlaybackManager(queueManager, hostSettings)
     val localMusicSource by lazy { LocalMusicSource(MediaStoreLibraryReader(this)) }
     val musicSources by lazy { MusicSourceRegistry(listOf(localMusicSource)) } // search is local only; YouTube is by pasted link

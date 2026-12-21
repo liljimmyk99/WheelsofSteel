@@ -20,15 +20,25 @@ import com.wheelsofsteel.jukebox.R
 /** The host's switches: wires [HostSettingsViewModel] state into the stateless [HostSettingsContent]. */
 @Composable
 fun HostSettingsView(viewModel: HostSettingsViewModel, modifier: Modifier = Modifier) {
-    HostSettingsContent(viewModel.autoplayEnabled.collectAsStateWithLifecycle().value, viewModel::setAutoplay, modifier)
+    HostSettingsContent(
+        viewModel.autoplayEnabled.collectAsStateWithLifecycle().value, viewModel::setAutoplay,
+        viewModel.explicitFilterEnabled.collectAsStateWithLifecycle().value, viewModel::setExplicitFilter, modifier,
+    )
 }
 
 /** Stateless layout: one labelled switch per setting. */
 @Composable
-fun HostSettingsContent(autoplay: Boolean, onAutoplay: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun HostSettingsContent(
+    autoplay: Boolean,
+    onAutoplay: (Boolean) -> Unit,
+    explicitFilter: Boolean,
+    onExplicitFilter: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall)
         SwitchRow(stringResource(R.string.settings_autoplay), stringResource(R.string.settings_autoplay_help), autoplay, onAutoplay)
+        SwitchRow(stringResource(R.string.settings_explicit), stringResource(R.string.settings_explicit_help), explicitFilter, onExplicitFilter)
     }
 }
 

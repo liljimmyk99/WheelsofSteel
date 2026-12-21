@@ -49,7 +49,7 @@ class PlaybackService : MediaSessionService() {
         player.addListener(listener)
         session = MediaSession.Builder(this, player).build()
         val app = application as JukeboxApp
-        val autoplay = ShuffleLibraryAutoplay(app.localMusicSource)
+        val autoplay = ShuffleLibraryAutoplay(app.localMusicSource, allowed = { !app.queueManager.blocks(it) })
         scope.launch { app.queueManager.state.collect { manager.startIfIdle() } }
         // Queue ran out (or the session just started with nothing queued): fill the silence from the library.
         scope.launch { combine(manager.state, app.queueManager.state, app.hostSettings.autoplayEnabled) { _, _, _ -> }.collectLatest { manager.autoplayIfIdle(autoplay) } }

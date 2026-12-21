@@ -18,6 +18,8 @@ data class Song(
     val artist: String,
     val durationMs: Long,
     val thumbnailUrl: String? = null,
+    /** Marked explicit: age-restricted on YouTube, or "(Explicit)" in a local title. Best effort; see [ExplicitFilter]. */
+    val explicit: Boolean = false,
 ) {
     val id: String get() = "${source.name.lowercase()}:$sourceId"
 }

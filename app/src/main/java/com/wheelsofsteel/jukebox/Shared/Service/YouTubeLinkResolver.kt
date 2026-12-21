@@ -61,6 +61,7 @@ class YouTubeLinkResolver(private val apiKey: String, private val get: (String) 
                 snippet["channelTitle"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                 length,
                 snippet["thumbnails"]?.jsonObject?.get("default")?.jsonObject?.get("url")?.jsonPrimitive?.contentOrNull,
+                explicit = item["contentDetails"]?.jsonObject?.get("contentRating")?.jsonObject?.get("ytRating")?.jsonPrimitive?.contentOrNull == "ytAgeRestricted",
             )
         }
 

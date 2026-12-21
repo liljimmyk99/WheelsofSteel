@@ -1,5 +1,6 @@
 package com.wheelsofsteel.jukebox.Shared.Service
 
+import com.wheelsofsteel.jukebox.Shared.Model.ExplicitFilter
 import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
 import com.wheelsofsteel.jukebox.Shared.Model.Song
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +18,7 @@ class LocalMusicSource(private val reader: LibraryReader) : BrowsableSource {
     private fun tidy(song: Song) = song.copy(
         title = song.title.ifBlank { "Untitled" },
         artist = song.artist.takeUnless { it.isBlank() || it == "<unknown>" } ?: "Unknown artist",
+        explicit = ExplicitFilter.titleLooksExplicit(song.title),
     )
 
     companion object {

@@ -141,6 +141,7 @@ fun Application.jukeboxModule(
                 AddResult.Invalid -> call.respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_song"))
                 AddResult.Duplicate -> call.respond(HttpStatusCode.Conflict, ErrorResponse("duplicate"))
                 AddResult.QueueFull -> call.respond(HttpStatusCode.Conflict, ErrorResponse("queue_full"))
+                AddResult.Explicit -> call.respond(HttpStatusCode.UnprocessableEntity, ErrorResponse("explicit"))
             }
         }
 
@@ -168,22 +169,27 @@ fun Application.jukeboxModule(
             } catch (e: Exception) {
                 return@post call.respond(HttpStatusCode.BadGateway, ErrorResponse("youtube_unreachable"))
             }
-            if (song == null) call.respond(HttpStatusCode.NotFound, ErrorResponse("unavailable_video")) else call.respond(song)
+            when {
+                song == null -> call.respond(HttpStatusCode.NotFound, ErrorResponse("unavailable_video"))
+                queue.blocks(song) -> call.respond(HttpStatusCode.UnprocessableEntity, ErrorResponse("explicit"))
+                else -> call.respond(song)
+            }
         }
 
         get("/api/library") {
             val token = call.request.queryParameters["token"]
             if (token == null || !sessionManager.isValidToken(token)) return@get call.respond(HttpStatusCode.Unauthorized, ErrorResponse("bad_token"))
             val offset = call.request.queryParameters["offset"]?.toIntOrNull() ?: 0
-            val songs = library?.browse(offset, JukeboxConfig.LIBRARY_PAGE_SIZE).orEmpty()
-            call.respond(LibraryPage(songs, (offset + songs.size).takeIf { songs.size == JukeboxConfig.LIBRARY_PAGE_SIZE }))
+            val page = library?.browse(offset, JukeboxConfig.LIBRARY_PAGE_SIZE).orEmpty()
+            // The next offset counts the unfiltered page, so hidden songs do not shift paging.
+            call.respond(LibraryPage(page.filterNot(queue::blocks), (offset + page.size).takeIf { page.size == JukeboxConfig.LIBRARY_PAGE_SIZE }))
         }
 
         get("/api/search") {
             val token = call.request.queryParameters["token"]
             if (token == null || !sessionManager.isValidToken(token)) return@get call.respond(HttpStatusCode.Unauthorized, ErrorResponse("bad_token"))
             val result = musicSources.search(call.request.queryParameters["q"].orEmpty())
-            call.respond(SearchResponse(result.songs, result.failed))
+            call.respond(SearchResponse(result.songs.filterNot(queue::blocks), result.failed))
         }
 
         webSocket("/ws") {

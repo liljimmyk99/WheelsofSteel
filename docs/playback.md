@@ -41,3 +41,9 @@ Not covered by unit tests (needs a device): rendering, autoplay in the WebView, 
 - `PlaybackService` re-checks on every playback, queue or setting change. An autoplayed song is a `QueueEntry` whose id starts with `autoplay-` (`isAutoplay`), shown to guests as "Autoplay". A song a guest queues plays after the current autoplay song.
 - The host switch lives in `HostSettings/` (`HostSettingsView`, `HostSettingsViewModel`), default on (`JukeboxConfig.AUTOPLAY_DEFAULT`, **[Guess]**). Settings are in memory and reset when the app restarts.
 - Not measured on a device: the first autoplay after a session starts reads the library, so the <2 s target depends on library size (a few thousand songs page in well under a second in principle).
+
+## Explicit filter
+- Host switch "Block explicit songs" (`HostSettings.explicitFilterEnabled`, default off, **[Guess]** `JukeboxConfig.EXPLICIT_FILTER_DEFAULT`). Turning it on also removes explicit songs already queued (`QueueManager.removeBlocked`).
+- **Best effort, and the switch says so.** `Song.explicit` is set for YouTube videos the Data API reports as age-restricted (`contentDetails.contentRating.ytRating == ytAgeRestricted`, read in `YouTubeLinkResolver.parse`), and for local songs whose title has a bracketed "Explicit" tag (`ExplicitFilter.titleLooksExplicit`; "(Clean)" and "(Non-Explicit)" are not blocked). Android's music library has no explicit flag, so other local songs cannot be detected.
+- `QueueManager.blocks(song)` is the one check. It is used by `add` (new `AddResult.Explicit` → HTTP 422 `explicit`), `POST /api/link` (refused when pasted), `GET /api/search` and `GET /api/library` (hidden; the library's next-page offset still counts hidden songs), and autoplay (`ShuffleLibraryAutoplay(allowed = …)`).
+- A guest who crafts a request by hand could send a song with `explicit=false` for a YouTube video; the server does not re-check YouTube on add (same trust level as title and length today).

@@ -32,6 +32,8 @@
     <string name="settings_title">Settings</string>
     <string name="settings_autoplay">Autoplay</string>
     <string name="settings_autoplay_help">When the queue is empty, play songs from this tablet in random order.</string>
+    <string name="settings_explicit">Block explicit songs</string>
+    <string name="settings_explicit_help">Hides them from search and the queue. Best effort: age-restricted YouTube videos and local songs titled \'(Explicit)\' are caught; other local songs cannot be detected.</string>
     <plurals name="guest_count">
         <item quantity="one">%d guest joined</item>
         <item quantity="other">%d guests joined</item>
