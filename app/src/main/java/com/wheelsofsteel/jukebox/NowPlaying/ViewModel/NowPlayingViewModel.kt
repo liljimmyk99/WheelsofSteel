@@ -37,8 +37,8 @@ class NowPlayingViewModel(
         playbackManager.advance()
     }
 
-    /** The YouTube video cannot play: skip it and show [notice] to the host. */
-    fun youTubeFailed(notice: String) = playbackManager.fail(notice)
+    /** The YouTube video of [entryId] cannot play: skip it and show [notice] to the host. */
+    fun youTubeFailed(entryId: String, notice: String) = playbackManager.fail(entryId, notice)
 
     /** The host left the app: pause YouTube (it may not play in the background). */
     fun appStopped() = playbackManager.pauseIfYouTube()

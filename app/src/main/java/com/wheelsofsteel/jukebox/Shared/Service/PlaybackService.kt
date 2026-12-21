@@ -8,6 +8,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -47,10 +48,10 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_LOCAL) // keeps the CPU awake for local files through Doze
             .build()
         player.addListener(listener)
-        session = MediaSession.Builder(this, player).build()
+        session = MediaSession.Builder(this, player).setCallback(trustedControllersOnly).build()
         val app = application as JukeboxApp
         val autoplay = ShuffleLibraryAutoplay(app.localMusicSource, allowed = { !app.queueManager.blocks(it) })
-        scope.launch { app.queueManager.state.collect { manager.startIfIdle() } }
+        scope.launch { app.queueManager.state.collect { manager.startIfIdle(); syncPlayer() } } // also reloads the preloaded next song
         // Queue ran out (or the session just started with nothing queued): fill the silence from the library.
         scope.launch { combine(manager.state, app.queueManager.state, app.hostSettings.autoplayEnabled) { _, _, _ -> }.collectLatest { manager.autoplayIfIdle(autoplay) } }
         scope.launch { manager.state.collect { syncPlayer() } }
@@ -74,12 +75,17 @@ class PlaybackService : MediaSessionService() {
             if (player.mediaItemCount > 0) player.clearMediaItems()
             return
         }
+        // The id comes from a guest's request; a MediaStore id is a number, anything else cannot play.
+        if (current.song.sourceId.toLongOrNull() == null) {
+            manager.fail(current.id, getString(R.string.playback_failed, current.song.title))
+            return
+        }
         if (player.currentMediaItem?.mediaId != current.id) {
             player.setMediaItem(mediaItem(current))
             player.prepare()
         }
         // Keep exactly one item after the current one: the next song, if it is local.
-        val next = manager.peekNext()?.takeIf { it.song.source == SongSource.LOCAL }
+        val next = manager.peekNext()?.takeIf { it.song.source == SongSource.LOCAL && it.song.sourceId.toLongOrNull() != null }
         val queued = if (player.mediaItemCount > 1) player.getMediaItemAt(1).mediaId else null
         if (queued != next?.id) {
             if (player.mediaItemCount > 1) player.removeMediaItems(1, player.mediaItemCount)
@@ -93,6 +99,17 @@ class PlaybackService : MediaSessionService() {
         .setUri(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, entry.song.sourceId.toLong()))
         .setMediaMetadata(MediaMetadata.Builder().setTitle(entry.song.title).setArtist(entry.song.artist).build())
         .build()
+
+    /** Only this app and the system (notification, lock screen, Bluetooth) may control playback, not other apps. */
+    private val trustedControllersOnly = object : MediaSession.Callback {
+        @androidx.annotation.OptIn(UnstableApi::class) // ControllerInfo.isTrusted has no stable replacement
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
+            if (controller.packageName == packageName || controller.isTrusted) {
+                MediaSession.ConnectionResult.AcceptedResultBuilder(session).build()
+            } else {
+                MediaSession.ConnectionResult.reject()
+            }
+    }
 
     private val listener = object : Player.Listener {
         /** The player moved on by itself (or the notification's skip button): tell the manager, which pops the queue. */
@@ -122,7 +139,7 @@ class PlaybackService : MediaSessionService() {
 
         /** A file that will not play (deleted, no permission): skip it and tell the host. */
         override fun onPlayerError(error: PlaybackException) {
-            manager.fail(getString(R.string.playback_failed, manager.state.value.entry?.song?.title.orEmpty()))
+            manager.state.value.entry?.let { manager.fail(it.id, getString(R.string.playback_failed, it.song.title)) }
             syncPlayer()
         }
     }

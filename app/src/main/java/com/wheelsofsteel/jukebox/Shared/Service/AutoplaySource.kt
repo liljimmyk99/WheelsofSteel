@@ -26,9 +26,13 @@ class ShuffleLibraryAutoplay(
 
     override suspend fun next(): Song? {
         if (pool.isEmpty()) refill()
-        val song = pool.removeFirstOrNull() ?: return null
-        lastPlayed = song
-        return song
+        // Checked again here: the host may have turned the filter on after the pool was filled.
+        while (true) {
+            val song = pool.removeFirstOrNull() ?: return null
+            if (!allowed(song)) continue
+            lastPlayed = song
+            return song
+        }
     }
 
     /** Reads the library in pages and shuffles it; the song that just played goes last so it is not repeated back to back. */
@@ -39,7 +43,7 @@ class ShuffleLibraryAutoplay(
             if (page.isEmpty()) break
             songs += page
         }
-        val shuffled = songs.filter(allowed).shuffled(random)
+        val shuffled = songs.filter(allowed).shuffled(random) // pre-filtered so an all-blocked library ends up empty
         val last = lastPlayed
         pool.addAll(if (last != null && shuffled.size > 1 && shuffled.first().id == last.id) shuffled.drop(1) + shuffled.first() else shuffled)
     }

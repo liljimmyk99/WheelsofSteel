@@ -71,7 +71,9 @@ class PlaybackManagerTest {
     @Test fun failSkipsToTheNextSongWithANotice() {
         add("1"); add("2")
         playback.advance()
-        playback.fail("skipped")
+        playback.fail("stale-id", "ignored") // a late report for an old song changes nothing
+        assertEquals("1", playback.state.value.entry?.song?.sourceId)
+        playback.fail(playback.state.value.entry!!.id, "skipped")
         assertEquals("2", playback.state.value.entry?.song?.sourceId)
         assertEquals("skipped", playback.state.value.notice)
         playback.clearNotice()
@@ -122,6 +124,20 @@ class PlaybackManagerTest {
         manager.advance()
         manager.autoplayIfIdle(FakeAutoplay(song = null))
         assertNull(manager.state.value.entry) // empty library
+    }
+
+    @Test fun autoplaySkipsSongsBlockedAfterThePoolWasFilled() = runBlocking {
+        var blocked = false
+        val songs = (1..5).map { Song(SongSource.LOCAL, "$it", "T$it", "A", 1000) }
+        val library = object : BrowsableSource {
+            override suspend fun search(query: String) = emptyList<Song>()
+            override suspend fun browse(offset: Int, limit: Int) = songs.drop(offset).take(limit)
+        }
+        val autoplay = ShuffleLibraryAutoplay(library, Random(2), allowed = { !(blocked && it.id == "local:3") })
+        val first = autoplay.next()!!
+        blocked = true
+        val rest = List(4) { autoplay.next()?.id }
+        assertTrue("local:3" !in rest)
     }
 
     @Test fun shuffleAutoplayPlaysEverySongOnceBeforeRepeating() = runBlocking {

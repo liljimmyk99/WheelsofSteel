@@ -58,6 +58,7 @@ fun YouTubePlayerView(
     val currentOnEnded by rememberUpdatedState(onEnded)
     val currentOnFailed by rememberUpdatedState(onFailed)
     var ready by remember(videoId) { mutableStateOf(false) }
+    var web by remember(videoId) { mutableStateOf<WebView?>(null) }
     val valid = VIDEO_ID.matches(videoId) // the id goes into a script, so only the exact YouTube format is allowed
 
     // Cannot play at once: bad id or no internet. Or the player never became ready (connection dropped while loading).
@@ -80,6 +81,11 @@ fun YouTubePlayerView(
     }
     if (!valid) return
 
+    // Only when the wanted state changes (not on every recomposition), so a pause made inside the player is not undone.
+    LaunchedEffect(playing, web, ready) {
+        web?.evaluateJavascript(if (playing) "window.p&&p.playVideo&&p.playVideo()" else "window.p&&p.pauseVideo&&p.pauseVideo()", null)
+    }
+
     AndroidView(
         modifier = modifier.fillMaxWidth().widthIn(min = 200.dp).heightIn(min = 200.dp).aspectRatio16by9(),
         factory = { ctx ->
@@ -95,9 +101,9 @@ fun YouTubePlayerView(
                 }
                 addJavascriptInterface(Bridge(this, { ready = true }, { p, ms -> currentOnState(p, ms) }, { currentOnEnded() }, { currentOnFailed(failure) }), "Android")
                 loadDataWithBaseURL("https://www.youtube.com", playerPage(videoId), "text/html", "utf-8", null)
+                web = this
             }
         },
-        update = { it.evaluateJavascript(if (playing) "window.p&&p.playVideo&&p.playVideo()" else "window.p&&p.pauseVideo&&p.pauseVideo()", null) },
         onRelease = { it.destroy() },
     )
 }
