@@ -22,6 +22,8 @@ fun ProgressBarView(progress: Float, positionMs: Long, durationMs: Long, modifie
     val elapsed = NowPlayingState.clock(positionMs)
     val total = NowPlayingState.clock(durationMs)
     val description = stringResource(R.string.progress_description, elapsed, total)
+    // Fixed-width digits so the clock does not jitter as seconds tick.
+    val timeStyle = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = description }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         LinearProgressIndicator(
             progress = { progress }, Modifier.fillMaxWidth(),
@@ -30,8 +32,8 @@ fun ProgressBarView(progress: Float, positionMs: Long, durationMs: Long, modifie
             gapSize = 0.dp, drawStopIndicator = {},
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(elapsed, style = MaterialTheme.typography.bodyMedium)
-            Text(total, style = MaterialTheme.typography.bodyMedium)
+            Text(elapsed, style = timeStyle)
+            Text(total, style = timeStyle)
         }
     }
 }

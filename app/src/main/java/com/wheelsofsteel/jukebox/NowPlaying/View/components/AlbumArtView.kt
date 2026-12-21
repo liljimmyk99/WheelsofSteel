@@ -34,8 +34,8 @@ fun AlbumArtView(songId: String, title: String, modifier: Modifier = Modifier) {
             }.getOrNull()
         }
     }
-    // At most 420 dp, and never more than 45% of the screen height, so the title and progress stay in view.
-    val maxSize = minOf(420, (LocalConfiguration.current.screenHeightDp * 0.45f).toInt()).dp
+    // At most 420 dp, and never more than 35% of the screen height, so the title and progress stay in view.
+    val maxSize = minOf(420, (LocalConfiguration.current.screenHeightDp * 0.35f).toInt()).dp
     val size = modifier.widthIn(max = maxSize).fillMaxWidth().aspectRatio(1f)
     val image = art
     if (image != null) {
