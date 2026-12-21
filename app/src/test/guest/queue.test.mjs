@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ordinal, formatWait, nextMode, timeLabel, formatDuration, addErrorMessage, voteAfterTap } from "../../main/assets/guest/queue.js";
+import { ordinal, formatWait, nextMode, timeLabel, formatDuration, addErrorMessage, voteAfterTap, looksLikeLink, linkErrorMessage } from "../../main/assets/guest/queue.js";
 
 test("ordinal handles teens and endings", () => {
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal), ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"]);
@@ -33,4 +33,10 @@ test("tapping the same arrow again removes the vote, the other arrow switches it
   assert.equal(voteAfterTap(1, 1), 0);
   assert.equal(voteAfterTap(1, -1), -1);
   assert.equal(voteAfterTap(-1, -1), 0);
+});
+
+test("only web links are looked up, everything else is searched", () => {
+  assert.equal(looksLikeLink(" https://youtu.be/dQw4w9WgXcQ "), true);
+  assert.equal(looksLikeLink("youtube rick"), false);
+  assert.match(linkErrorMessage("invalid_link"), /YouTube video link/);
 });

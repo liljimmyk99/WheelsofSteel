@@ -28,3 +28,6 @@ import kotlinx.serialization.Serializable
 
 /** Body of `GET /api/library`: one page of the tablet's songs; [next] is the offset for the next page, or null at the end. */
 @Serializable data class LibraryPage(val songs: List<Song>, val next: Int? = null)
+
+/** Body of `POST /api/link`: a YouTube link a guest pasted. */
+@Serializable data class LinkRequest(val token: String, val url: String)

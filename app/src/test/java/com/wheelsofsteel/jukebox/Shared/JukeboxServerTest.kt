@@ -5,6 +5,7 @@ import com.wheelsofsteel.jukebox.Shared.Model.JoinRequest
 import com.wheelsofsteel.jukebox.Shared.Model.JoinResponse
 import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
 import com.wheelsofsteel.jukebox.Shared.Model.LibraryPage
+import com.wheelsofsteel.jukebox.Shared.Model.LinkRequest
 import com.wheelsofsteel.jukebox.Shared.Model.SearchResponse
 import com.wheelsofsteel.jukebox.Shared.Model.Song
 import com.wheelsofsteel.jukebox.Shared.Model.SongSource
@@ -12,6 +13,7 @@ import com.wheelsofsteel.jukebox.Shared.Service.BrowsableSource
 import com.wheelsofsteel.jukebox.Shared.Service.MusicSource
 import com.wheelsofsteel.jukebox.Shared.Service.MusicSourceRegistry
 import com.wheelsofsteel.jukebox.Shared.Service.QueueManager
+import com.wheelsofsteel.jukebox.Shared.Service.YouTubeLinkResolver
 import com.wheelsofsteel.jukebox.Shared.Model.AddSongRequest
 import com.wheelsofsteel.jukebox.Shared.Model.VoteRequest
 import com.wheelsofsteel.jukebox.Shared.Service.SessionManager
@@ -45,6 +47,8 @@ class JukeboxServerTest {
     private val song = Song(SongSource.LOCAL, "1", "Hey", "Band", 1000)
     private val source = object : MusicSource { override suspend fun search(query: String) = listOf(song) }
     private val queue = QueueManager()
+    private var youtubeReply = { _: String -> "{\"items\":[{\"id\":\"dQw4w9WgXcQ\",\"snippet\":{\"title\":\"Song\",\"channelTitle\":\"C\"},\"contentDetails\":{\"duration\":\"PT1M\"},\"status\":{\"embeddable\":true}}]}" }
+    private val youtube = YouTubeLinkResolver("KEY") { youtubeReply(it) }
     private val library = object : BrowsableSource {
         override suspend fun search(query: String) = emptyList<Song>()
         override suspend fun browse(offset: Int, limit: Int) = (offset until minOf(offset + limit, 120)).map { Song(SongSource.LOCAL, "$it", "T$it", "A", 1000) }
@@ -53,7 +57,7 @@ class JukeboxServerTest {
 
     private fun server(block: suspend ApplicationTestBuilder.(HttpClient) -> Unit) = runBlocking {
         testApplication {
-            application { jukeboxModule(manager, MusicSourceRegistry(listOf(source)), queue, library) { path -> assets[path]?.byteInputStream() } }
+            application { jukeboxModule(manager, MusicSourceRegistry(listOf(source)), queue, library, youtube) { path -> assets[path]?.byteInputStream() } }
             val client = createClient {
                 install(ContentNegotiation) { json() }
                 install(WebSockets)
@@ -185,5 +189,20 @@ class JukeboxServerTest {
         val last = client.get("/api/library?token=$token&offset=100").body<LibraryPage>()
         assertEquals(20, last.songs.size)
         assertEquals(null, last.next)
+    }
+
+    @Test fun pastedYouTubeLinkIsResolvedOrRefusedWithATypedError() = server { client ->
+        manager.start()
+        suspend fun link(t: String, url: String) = client.post("/api/link") { contentType(ContentType.Application.Json); setBody(LinkRequest(t, url)) }
+        assertEquals(HttpStatusCode.Unauthorized, link("nope", "https://youtu.be/dQw4w9WgXcQ").status)
+        val token = client.join("AB3K", "Dev").body<JoinResponse>().token
+        assertEquals("invalid_link", link(token, "https://example.com/x").body<ErrorResponse>().error)
+        val ok = link(token, "https://youtu.be/dQw4w9WgXcQ")
+        assertEquals(HttpStatusCode.OK, ok.status)
+        assertEquals("youtube:dQw4w9WgXcQ", ok.body<Song>().id)
+        youtubeReply = { """{"items":[]}""" }
+        assertEquals(HttpStatusCode.NotFound, link(token, "https://youtu.be/dQw4w9WgXcQ").status)
+        youtubeReply = { error("offline") }
+        assertEquals(HttpStatusCode.BadGateway, link(token, "https://youtu.be/dQw4w9WgXcQ").status)
     }
 }

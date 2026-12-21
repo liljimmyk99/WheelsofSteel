@@ -11,7 +11,7 @@ An Android tablet app that acts as a shared party jukebox. The host runs the app
 - **Host app:** Android, Kotlin, Jetpack Compose, minSdk 36 (Android 16); no support for older versions, so no compatibility shims.
 - **Local server:** an embedded HTTP + WebSocket server (Ktor or NanoHTTPD) in a foreground service. It serves the guest web app and pushes queue/vote/now-playing changes to guests within 2 s.
 - **Guest web app:** small static site (plain TypeScript or lightweight framework), bundled into the APK assets. Must work in current Chrome and Safari on phones.
-- **Playback:** local files via Media3/ExoPlayer in a background service; YouTube via the official embedded IFrame player in a WebView; search via the YouTube Data API (key kept server-side/in build config, never committed).
+- **Playback:** local files via Media3/ExoPlayer in a background service; YouTube via the official embedded IFrame player in a WebView; songs are added by pasted link, with title and length looked up through the YouTube Data API (no YouTube search; key kept in build config, never committed).
 - **State:** the tablet is the single source of truth. Guests are thin clients. No cloud backend.
 
 ## Hard rules (from the spec)

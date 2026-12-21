@@ -41,3 +41,16 @@ export function addErrorMessage(error) {
 
 /** The vote to send when a guest taps up (1) or down (-1): tapping your current vote again takes it back (0). */
 export const voteAfterTap = (myVote, tapped) => (myVote === tapped ? 0 : tapped);
+
+/** True if what the guest typed looks like a web link, so it should be looked up instead of searched. */
+export const looksLikeLink = (text) => /^https?:\/\//i.test(text.trim());
+
+/** Friendly text for an error code returned by POST /api/link. */
+export function linkErrorMessage(error) {
+  switch (error) {
+    case "invalid_link": return "That doesn't look like a YouTube video link.";
+    case "unavailable_video": return "That video can't be added. It may be private, live, or not allowed to play outside YouTube.";
+    case "youtube_unavailable": return "YouTube links aren't set up on this tablet. Search for a song on the tablet instead.";
+    default: return "Couldn't reach YouTube. Check the connection and try again.";
+  }
+}

@@ -30,6 +30,7 @@ class JukeboxForegroundService : Service() {
                 musicSources = app.musicSources,
                 queue = app.queueManager,
                 library = app.localMusicSource,
+                youtube = app.youTubeLinks,
             )
             // A taken port is the likely failure; log and stop rather than crash the host app.
             runCatching { server?.start() }.onFailure {

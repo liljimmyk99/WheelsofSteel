@@ -25,6 +25,7 @@ Guest phone --HTTP/WebSocket--> JukeboxServer
 | `GET /api/search?q=&token=` | Searches every music source. 200 `{songs:[Song], failed}`; `failed` is true if a source (e.g. YouTube offline) could not be reached. 401 `bad_token` without a valid guest token. |
 | `POST /api/queue` | Body `{token, song}`. 201 on success (the new queue arrives by push). 401 `bad_token`; 400 `invalid_song`; 409 `duplicate` or `queue_full`. The song data from the guest is validated (title, lengths, duration), not trusted. |
 | `POST /api/vote` | Body `{token, entryId, vote}` with vote 1, -1 or 0 (take back). 204; 401 `bad_token`; 404 `no_such_song`. |
+| `POST /api/link` | Body `{token, url}`: a pasted YouTube link. 200 a `Song`; errors `{error}`: 401 `bad_token`, 400 `invalid_link`, 404 `unavailable_video`, 503 `youtube_unavailable` (no API key), 502 `youtube_unreachable`. |
 | `GET /api/library?offset=&token=` | One page (50) of the tablet's songs sorted by title: `{songs, next}`; `next` is the offset for the next page, or null at the end. 401 `bad_token`. |
 | `GET /ws?token=` | WebSocket for joined guests. Pushes `{"type":"session","guests":N}` on every session change and `{"type":"queue","items":[...]}` (the whole queue) on every queue change and once on connect and `{"type":"ended"}` (then closes) when the session ends. A bad token is closed with a policy-violation code. |
 
