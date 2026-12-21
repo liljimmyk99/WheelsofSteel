@@ -110,6 +110,28 @@ class PlaybackManager(
         mutableState.value = mutableState.value.copy(notice = notice)
     }
 
+    /**
+     * The YouTube player of [entryId] says it is playing or paused at [positionMs]; keeps the state in step.
+     * Ignored if [entryId] is no longer the current song: reports arrive late, and a closing player must not
+     * pause the song after it (issue #76).
+     */
+    @Synchronized
+    fun youTubeState(entryId: String, playing: Boolean, positionMs: Long) {
+        if (mutableState.value.entry?.id != entryId) return
+        reportProgress(positionMs)
+        setPlaying(playing)
+    }
+
+    /**
+     * A player says the song [entryId] finished: play the next song. Ignored unless [entryId] is the current song,
+     * so a late report, or the local player going empty when a YouTube song starts, cannot skip a second time (issue #76).
+     */
+    @Synchronized
+    fun songEnded(entryId: String?) {
+        if (entryId == null || mutableState.value.entry?.id != entryId) return
+        advance()
+    }
+
     /** Hides the host's notice once it has been read. */
     @Synchronized
     fun clearNotice() {

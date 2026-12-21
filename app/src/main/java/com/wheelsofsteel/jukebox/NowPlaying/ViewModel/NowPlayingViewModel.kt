@@ -37,16 +37,11 @@ class NowPlayingViewModel(
     /** The saved photo for [PlayerBackground.Image], or null; the view asks again whenever the photo's version changes. */
     fun backgroundImage() = images.load()
 
-    /** The YouTube player says it is playing or paused at [positionMs]; keeps the manager in step. */
-    fun youTubeState(playing: Boolean, positionMs: Long) {
-        playbackManager.reportProgress(positionMs)
-        playbackManager.setPlaying(playing)
-    }
+    /** The YouTube player of [entryId] says it is playing or paused at [positionMs]; late reports for an old song are ignored. */
+    fun youTubeState(entryId: String, playing: Boolean, positionMs: Long) = playbackManager.youTubeState(entryId, playing, positionMs)
 
-    /** The YouTube video finished: play the next song. */
-    fun youTubeEnded() {
-        playbackManager.advance()
-    }
+    /** The YouTube video of [entryId] finished: play the next song (ignored if that song is no longer current). */
+    fun youTubeEnded(entryId: String) = playbackManager.songEnded(entryId)
 
     /** The YouTube video of [entryId] cannot play: skip it and show [notice] to the host. */
     fun youTubeFailed(entryId: String, notice: String) = playbackManager.fail(entryId, notice)

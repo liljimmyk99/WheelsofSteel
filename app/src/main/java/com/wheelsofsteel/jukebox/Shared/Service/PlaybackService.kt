@@ -2,6 +2,7 @@ package com.wheelsofsteel.jukebox.Shared.Service
 
 import android.content.ContentUris
 import android.provider.MediaStore
+import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -129,8 +130,11 @@ class PlaybackService : MediaSessionService() {
             }
         }
 
-        /** Pause/resume from the lock screen or notification. */
+        /** Pause/resume from the lock screen or notification, or the system pausing us (audio focus lost, speaker unplugged). */
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            // Local logcat only, so an unexpected pause names its cause (issue #76). Reasons: 1 tap or controller,
+            // 2 audio focus lost, 3 headphones or speaker disconnected, 4 remote, 5 end of item.
+            if (!playWhenReady) Log.i(TAG, "Player paused, reason $reason")
             if (player.mediaItemCount > 0) manager.setPlaying(playWhenReady)
         }
 
@@ -138,10 +142,13 @@ class PlaybackService : MediaSessionService() {
             if (reason == Player.DISCONTINUITY_REASON_SEEK) manager.reportProgress(newPosition.positionMs)
         }
 
-        /** The last loaded song finished: move on (to the next queued song, or idle). */
+        /**
+         * The last loaded song finished: move on (to the next queued song, or idle). Emptying the player when a
+         * YouTube song starts also ends it, with no item left; songEnded ignores that.
+         */
         override fun onPlaybackStateChanged(state: Int) {
             if (state == Player.STATE_ENDED) {
-                manager.advance()
+                manager.songEnded(player.currentMediaItem?.mediaId)
                 syncPlayer()
             }
         }
@@ -152,4 +159,6 @@ class PlaybackService : MediaSessionService() {
             syncPlayer()
         }
     }
+
+    private companion object { const val TAG = "JukeboxPlayback" }
 }
