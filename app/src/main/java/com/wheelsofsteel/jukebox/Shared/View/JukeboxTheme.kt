@@ -10,6 +10,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -119,7 +120,13 @@ private fun typographyOf(display: FontFamily, body: FontFamily): Typography {
 @Composable
 fun JukeboxTheme(theme: ThemeId = ThemeId.DEFAULT, content: @Composable () -> Unit) {
     val look = lookFor(theme)
-    MaterialTheme(colorScheme = look.colors, typography = typographyOf(familyOf(look.display), familyOf(look.body, look.bodyBold))) {
+    val c = look.colors
+    // Chips and other containers use these slots; without this they keep Material's default lavender.
+    val colors = c.copy(
+        secondaryContainer = lerp(c.background, c.primary, 0.25f), onSecondaryContainer = c.onBackground,
+        surfaceVariant = lerp(c.background, c.onBackground, 0.08f), onSurfaceVariant = c.onBackground, outlineVariant = c.outline,
+    )
+    MaterialTheme(colorScheme = colors, typography = typographyOf(familyOf(look.display), familyOf(look.body, look.bodyBold))) {
         CompositionLocalProvider(LocalThemeId provides theme, content = content)
     }
 }
