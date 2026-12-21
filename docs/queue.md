@@ -27,3 +27,6 @@ Guest page --POST /api/queue--> JukeboxServer --add()--> QueueManager (StateFlow
 ## Host controls (issue #17)
 - **Remove** (`QueueManager.remove`) and **Play next** (`QueueManager.pinToNext`, same as `move(id, 0)`, so the mode returns to first come) are text buttons under each row in `QueueRowView`; `HostQueueViewModel.remove/pinToNext` call them. Every change is pushed to guests like any other queue change.
 - **Lock** (`QueueState.locked`, `QueueManager.setLocked`): while locked, `add` returns `AddResult.Locked` and the server answers 423 `queue_locked`. Voting, removing and reordering still work. The flag rides in the queue push (`locked`), so guests see it at once, and `clear()` resets it. The host switch is in `HostSettingsView` (`HostSettingsViewModel.setQueueLocked`).
+
+## Removing a kicked guest's songs (issue #18)
+`QueueManager.removeByToken(token)` drops every entry the guest added (and those entries' votes) and also the votes they cast on other songs, so a removed guest no longer moves the order. The change goes out as a normal queue push.

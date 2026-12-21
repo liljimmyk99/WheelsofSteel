@@ -1,9 +1,9 @@
 import { timeLabel, nextMode, formatDuration, addErrorMessage, voteAfterTap, looksLikeLink, linkErrorMessage } from "./queue.js";
 import { positionNow, progressLabel, nowPlayingTitle } from "./nowplaying.js";
-import { normalizeCode, isValidCode, validateName, joinErrorMessage } from "./form.js";
+import { normalizeCode, isValidCode, validateName, joinErrorMessage, deviceId } from "./form.js";
 
 const $ = (id) => document.getElementById(id);
-const views = { join: $("join-view"), joined: $("joined-view"), ended: $("ended-view") };
+const views = { join: $("join-view"), joined: $("joined-view"), ended: $("ended-view"), kicked: $("kicked-view") };
 const SAVED = "jukebox-guest"; // sessionStorage: survives a refresh, gone when the tab closes
 
 /** Shows one of the three views and hides the others. */
@@ -55,7 +55,8 @@ function voteButton(entryId, song, mine, direction, verb) {
 /** Sends a vote; the updated queue (and any reorder) comes back over the WebSocket. */
 async function sendVote(entryId, vote) {
   try {
-    await fetch("/api/vote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, entryId, vote }) });
+    const response = await fetch("/api/vote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, entryId, vote }) });
+    if (response.status === 403) $("search-note").textContent = addErrorMessage((await response.json()).error);
   } catch {
     $("search-note").textContent = "Couldn't send your vote. Check your connection.";
   }
@@ -191,7 +192,11 @@ function connect(token) {
   let ended = false;
   socket.onmessage = (event) => {
     const update = JSON.parse(event.data);
-    if (update.type === "ended") {
+    if (update.type === "kicked") {
+      ended = true; // stop reconnecting
+      sessionStorage.removeItem(SAVED);
+      show("kicked");
+    } else if (update.type === "ended") {
       ended = true;
       sessionStorage.removeItem(SAVED);
       show("ended");
@@ -230,6 +235,11 @@ function enter(guestToken, name) {
   connect(guestToken);
 }
 
+/** localStorage, or undefined when the browser blocks it (the device id then lasts one page load). */
+function safeStorage() {
+  try { return localStorage; } catch { return undefined; }
+}
+
 $("join-view").addEventListener("submit", async (event) => {
   event.preventDefault();
   const error = $("error");
@@ -242,7 +252,7 @@ $("join-view").addEventListener("submit", async (event) => {
     const response = await fetch("/api/join", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ code, name: $("name").value }),
+      body: JSON.stringify({ code, name: $("name").value, deviceId: deviceId(safeStorage()) }),
     });
     const body = await response.json();
     if (!response.ok) { error.textContent = joinErrorMessage(body.error); return; }

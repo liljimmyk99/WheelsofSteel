@@ -37,6 +37,7 @@ export function addErrorMessage(error) {
     case "queue_full": return "The queue is full right now.";
     case "invalid_song": return "That song can't be added.";
     case "explicit": return "The host has turned off explicit songs.";
+    case "muted": return "The host has muted you, so you can't add songs or vote.";
     default: return "Couldn't add the song. Check your connection and try again.";
   }
 }

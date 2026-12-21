@@ -24,7 +24,8 @@ fun HostSettingsView(viewModel: HostSettingsViewModel, modifier: Modifier = Modi
     HostSettingsContent(
         viewModel.autoplayEnabled.collectAsStateWithLifecycle().value, viewModel::setAutoplay,
         viewModel.explicitFilterEnabled.collectAsStateWithLifecycle().value, viewModel::setExplicitFilter,
-        viewModel.queueLocked.collectAsStateWithLifecycle().value, viewModel::setQueueLocked, modifier,
+        viewModel.queueLocked.collectAsStateWithLifecycle().value, viewModel::setQueueLocked,
+        viewModel.roomLocked.collectAsStateWithLifecycle().value, viewModel::setRoomLocked, modifier,
     )
 }
 
@@ -37,6 +38,8 @@ fun HostSettingsContent(
     onExplicitFilter: (Boolean) -> Unit,
     queueLocked: Boolean,
     onQueueLocked: (Boolean) -> Unit,
+    roomLocked: Boolean,
+    onRoomLocked: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -44,5 +47,6 @@ fun HostSettingsContent(
         SwitchRowView(stringResource(R.string.settings_autoplay), stringResource(R.string.settings_autoplay_help), autoplay, onAutoplay)
         SwitchRowView(stringResource(R.string.settings_explicit), stringResource(R.string.settings_explicit_help), explicitFilter, onExplicitFilter)
         SwitchRowView(stringResource(R.string.settings_lock), stringResource(R.string.settings_lock_help), queueLocked, onQueueLocked)
+        SwitchRowView(stringResource(R.string.settings_room_lock), stringResource(R.string.settings_room_lock_help), roomLocked, onRoomLocked)
     }
 }

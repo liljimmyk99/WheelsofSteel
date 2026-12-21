@@ -29,6 +29,7 @@ test("formatDuration and error messages", () => {
   assert.match(addErrorMessage("explicit"), /explicit/);
   assert.match(linkErrorMessage("explicit"), /explicit/);
   assert.match(addErrorMessage("queue_locked"), /locked/);
+  assert.match(addErrorMessage("muted"), /muted/);
 });
 
 test("tapping the same arrow again removes the vote, the other arrow switches it", () => {

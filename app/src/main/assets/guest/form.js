@@ -29,6 +29,27 @@ export function joinErrorMessage(error) {
     case "no_session": return "This jukebox session has ended.";
     case "invalid_name": return "That name can't be used. Try a different one.";
     case "full": return "This jukebox is full.";
+    case "room_locked": return "The host has locked the room, so no new guests can join right now.";
+    case "kicked": return KICKED_MESSAGE;
     default: return "Couldn't reach the jukebox. Check you are on the same Wi-Fi.";
   }
+}
+
+/** Shown when the host removed this guest (join refused, or a `kicked` message on the WebSocket). */
+export const KICKED_MESSAGE = "You were removed from this session.";
+
+/**
+ * A random id for this browser, kept in [storage] (localStorage) so a kicked guest is recognised on rejoin.
+ * shortcut: clearing site data or private mode gives a new id, so that bypasses a kick; the host can still lock the room.
+ * If storage is missing or throws, a fresh id is used for this page load only.
+ */
+export function deviceId(storage, random = () => crypto.getRandomValues(new Uint8Array(16))) {
+  const KEY = "jukebox-device";
+  try {
+    const saved = storage?.getItem(KEY);
+    if (saved) return saved;
+  } catch { /* storage blocked: fall through */ }
+  const id = [...random()].map((b) => b.toString(16).padStart(2, "0")).join("");
+  try { storage?.setItem(KEY, id); } catch { /* not persisted */ }
+  return id;
 }

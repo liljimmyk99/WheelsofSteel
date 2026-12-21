@@ -37,6 +37,15 @@ class GuestHub {
         }
     }
 
+    /** Tells every guest whose token is not in [valid] that they were removed, then closes their socket. */
+    suspend fun kickUnknown(valid: Set<String>, kickedMessage: String) {
+        connections.filter { tokens[it] !in valid }.forEach { connection ->
+            runCatching { connection.send(Frame.Text(kickedMessage)) }
+            runCatching { connection.close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "kicked")) }
+            remove(connection)
+        }
+    }
+
     /** Closes every guest connection (the session ended). */
     suspend fun closeAll() {
         connections.forEach { runCatching { it.close(CloseReason(CloseReason.Codes.NORMAL, "session ended")) } }

@@ -55,4 +55,49 @@ class SessionManagerTest {
         assertFalse(manager.isValidToken(token))
         assertEquals(JoinResult.NoSession, manager.join("AB3K", "Late"))
     }
+
+    private fun joined(name: String, device: String = "") = (manager.join("AB3K", name, device) as JoinResult.Joined).guest
+
+    @Test fun kickRemovesGuestAndRefusesTheSameDevice() {
+        manager.start()
+        val guest = joined("Dev", "dev-1")
+        assertTrue(manager.kick(guest.token))
+        assertFalse(manager.isValidToken(guest.token))
+        assertEquals(JoinResult.Kicked, manager.join("AB3K", "Other name", "dev-1"))
+        assertTrue(manager.join("AB3K", "Sam", "dev-2") is JoinResult.Joined)
+        assertFalse(manager.kick("nobody"))
+    }
+
+    @Test fun kickWithoutDeviceIdCannotBeMatched() {
+        manager.start()
+        manager.kick(joined("Dev").token)
+        assertTrue(manager.join("AB3K", "Dev") is JoinResult.Joined)
+    }
+
+    @Test fun lockedRoomRefusesNewJoinsButKeepsGuests() {
+        manager.start()
+        val guest = joined("Dev")
+        manager.setRoomLocked(true)
+        assertEquals(JoinResult.Locked, manager.join("AB3K", "Sam"))
+        assertTrue(manager.isValidToken(guest.token))
+        manager.setRoomLocked(false)
+        assertTrue(manager.join("AB3K", "Sam") is JoinResult.Joined)
+    }
+
+    @Test fun muteAndUnmute() {
+        manager.start()
+        val guest = joined("Dev")
+        manager.setMuted(guest.token, true)
+        assertTrue(manager.isMuted(guest.token))
+        manager.setMuted(guest.token, false)
+        assertFalse(manager.isMuted(guest.token))
+    }
+
+    @Test fun newSessionForgetsKicksAndLock() {
+        manager.start()
+        manager.kick(joined("Dev", "dev-1").token)
+        manager.setRoomLocked(true)
+        manager.start()
+        assertTrue(manager.join("AB3K", "Dev", "dev-1") is JoinResult.Joined)
+    }
 }
