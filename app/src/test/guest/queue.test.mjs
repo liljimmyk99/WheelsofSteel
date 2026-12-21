@@ -26,6 +26,8 @@ test("formatDuration and error messages", () => {
   assert.equal(formatDuration(185000), "3:05");
   assert.match(addErrorMessage("duplicate"), /already/);
   assert.match(addErrorMessage(undefined), /Couldn't add/);
+  assert.match(addErrorMessage("explicit"), /explicit/);
+  assert.match(linkErrorMessage("explicit"), /explicit/);
 });
 
 test("tapping the same arrow again removes the vote, the other arrow switches it", () => {

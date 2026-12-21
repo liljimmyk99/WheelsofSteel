@@ -1,6 +1,7 @@
 package com.wheelsofsteel.jukebox.Shared.Service
 
 import com.wheelsofsteel.jukebox.Shared.Model.AddResult
+import com.wheelsofsteel.jukebox.Shared.Model.ExplicitFilter
 import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
 import com.wheelsofsteel.jukebox.Shared.Model.OrderMode
 import com.wheelsofsteel.jukebox.Shared.Model.Ordering
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 class QueueManager(
     private val now: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
+    private val settings: HostSettings = HostSettings(),
 ) {
     private val mutableState = MutableStateFlow(QueueState())
 
@@ -36,11 +38,21 @@ class QueueManager(
             song.title.length > JukeboxConfig.MAX_TEXT_LENGTH || song.artist.length > JukeboxConfig.MAX_TEXT_LENGTH ||
             song.durationMs < 0
         ) return AddResult.Invalid
+        if (blocks(song)) return AddResult.Explicit
         if (current.entries.any { it.song.id == song.id }) return AddResult.Duplicate
         if (current.entries.size >= JukeboxConfig.MAX_QUEUE_SIZE) return AddResult.QueueFull
         val entry = QueueEntry(newId(), song, guestName, now(), guestToken)
         mutableState.value = current.copy(entries = current.entries + entry)
         return AddResult.Added(entry)
+    }
+
+    /** True if [song] must not be offered or queued right now: the explicit filter is on and it looks explicit. */
+    fun blocks(song: Song): Boolean = settings.explicitFilterEnabled.value && ExplicitFilter.isExplicit(song)
+
+    /** The host just turned the filter on: takes explicit songs that are already waiting out of the queue. */
+    @Synchronized
+    fun removeBlocked() {
+        mutableState.value.entries.filter { blocks(it.song) }.forEach { remove(it.id) }
     }
 
     /** Removes an entry and its votes. Returns false if it was not there. */

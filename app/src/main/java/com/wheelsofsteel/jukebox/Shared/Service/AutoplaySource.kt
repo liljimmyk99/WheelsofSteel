@@ -15,7 +15,12 @@ interface AutoplaySource {
  * [JukeboxConfig.AUTOPLAY_POOL_MAX]), plays them in random order and reshuffles when the pool is used up,
  * so a song does not repeat until the rest have played. Local files only, so it works offline.
  */
-class ShuffleLibraryAutoplay(private val library: BrowsableSource, private val random: Random = Random.Default) : AutoplaySource {
+class ShuffleLibraryAutoplay(
+    private val library: BrowsableSource,
+    private val random: Random = Random.Default,
+    /** Songs this returns false for are never picked (the explicit filter). */
+    private val allowed: (Song) -> Boolean = { true },
+) : AutoplaySource {
     private val pool = ArrayDeque<Song>()
     private var lastPlayed: Song? = null
 
@@ -34,7 +39,7 @@ class ShuffleLibraryAutoplay(private val library: BrowsableSource, private val r
             if (page.isEmpty()) break
             songs += page
         }
-        val shuffled = songs.shuffled(random)
+        val shuffled = songs.filter(allowed).shuffled(random)
         val last = lastPlayed
         pool.addAll(if (last != null && shuffled.size > 1 && shuffled.first().id == last.id) shuffled.drop(1) + shuffled.first() else shuffled)
     }

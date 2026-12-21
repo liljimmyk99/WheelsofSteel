@@ -37,6 +37,12 @@ class YouTubeLinkResolverTest {
         assertEquals("http://t/1.jpg", song.thumbnailUrl)
     }
 
+    @Test fun ageRestrictedVideosAreMarkedExplicit() {
+        assertEquals(false, YouTubeLinkResolver.parse(videos())!!.explicit)
+        val restricted = videos().replace("\"contentDetails\":{", "\"contentDetails\":{\"contentRating\":{\"ytRating\":\"ytAgeRestricted\"},")
+        assertEquals(true, YouTubeLinkResolver.parse(restricted)!!.explicit)
+    }
+
     @Test fun refusesVideosThatCannotPlayInTheEmbeddedPlayerOrAreLive() {
         assertNull(YouTubeLinkResolver.parse(videos(embeddable = false)))
         assertNull(YouTubeLinkResolver.parse(videos(duration = "P0D")))

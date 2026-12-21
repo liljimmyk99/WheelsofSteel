@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
             val hostHomeViewModel = viewModel { HostHomeViewModel(app.sessionManager, app.networkAddressProvider::currentIpv4) }
             val hostQueueViewModel = viewModel { HostQueueViewModel(app.queueManager) }
             val nowPlayingViewModel = viewModel { NowPlayingViewModel(app.playbackManager, app.queueManager) }
-            val settingsViewModel = viewModel { HostSettingsViewModel(app.hostSettings) }
+            val settingsViewModel = viewModel { HostSettingsViewModel(app.hostSettings, app.queueManager) }
             HostHomeView(hostHomeViewModel, hostQueueViewModel, nowPlayingViewModel, settingsViewModel)
         }
     }
