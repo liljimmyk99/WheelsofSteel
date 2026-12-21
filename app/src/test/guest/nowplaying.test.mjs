@@ -24,3 +24,14 @@ test("labels", () => {
   assert.equal(progressLabel({ song, isPlaying: true, positionMs: 65000 }, 0, 0), "1:05 / 3:20");
   assert.equal(nowPlayingTitle({ song, isPlaying: false, positionMs: 0 }), "Paused: Hey");
 });
+
+test("skip button text follows the tally and hides when off or idle", async () => {
+  const { skipLabel, skipErrorMessage } = await import("../../main/assets/guest/nowplaying.js");
+  const base = { song, skipEnabled: true, skipVotes: 2, skipNeeded: 4, iVotedSkip: false };
+  assert.equal(skipLabel(base), "Vote to skip (2 of 4)");
+  assert.equal(skipLabel({ ...base, iVotedSkip: true }), "Take back skip vote (2 of 4)");
+  assert.equal(skipLabel({ ...base, skipEnabled: false }), null);
+  assert.equal(skipLabel({ ...base, song: null }), null);
+  assert.match(skipErrorMessage("skip_vote_disabled"), /turned off/);
+  assert.match(skipErrorMessage(), /connection/);
+});

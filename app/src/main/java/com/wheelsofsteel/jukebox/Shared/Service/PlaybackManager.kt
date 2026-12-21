@@ -2,6 +2,7 @@ package com.wheelsofsteel.jukebox.Shared.Service
 
 import com.wheelsofsteel.jukebox.Shared.Model.NowPlaying
 import com.wheelsofsteel.jukebox.Shared.Model.QueueEntry
+import com.wheelsofsteel.jukebox.Shared.Model.SkipVote
 import com.wheelsofsteel.jukebox.Shared.Model.SongSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,7 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
  */
 class PlaybackManager(
     private val queue: QueueManager,
-    private val settings: HostSettings = HostSettings(),
+    val settings: HostSettings = HostSettings(),
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val mutableState = MutableStateFlow(NowPlaying())
@@ -21,11 +22,36 @@ class PlaybackManager(
     /** The current song and its progress. Observe it like an `@Published` value. */
     val state: StateFlow<NowPlaying> = mutableState
 
+    private val mutableSkipVoters = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Tokens of the guests who voted to skip the current song; emptied on every song change. */
+    val skipVoters: StateFlow<Set<String>> = mutableSkipVoters
+
+    /** Publishes [next] as the current state; a new song starts with no skip votes. */
+    private fun replace(next: NowPlaying) {
+        mutableSkipVoters.value = emptySet()
+        mutableState.value = next
+    }
+
+    /**
+     * A guest votes to skip ([vote] true) or takes the vote back, judged against the current [guestTokens].
+     * Skips the song once enough guests voted. Returns what happened so the server can answer.
+     */
+    @Synchronized
+    fun castSkipVote(token: String, vote: Boolean, guestTokens: Set<String>): SkipVoteResult {
+        if (!settings.skipVoteEnabled.value) return SkipVoteResult.DISABLED
+        if (mutableState.value.entry == null) return SkipVoteResult.IDLE
+        mutableSkipVoters.value = if (vote) mutableSkipVoters.value + token else mutableSkipVoters.value - token
+        if (!SkipVote.reached(mutableSkipVoters.value, guestTokens, settings.skipVotePercent.value)) return SkipVoteResult.RECORDED
+        advance()
+        return SkipVoteResult.SKIPPED
+    }
+
     /** Starts the next queued song (this is also "skip" and "the song ended"). Returns it, or null if the queue is empty and playback goes idle. */
     @Synchronized
     fun advance(): QueueEntry? {
         val next = queue.popNext()
-        mutableState.value = NowPlaying(entry = next, isPlaying = next != null, updatedAt = now())
+        replace(NowPlaying(entry = next, isPlaying = next != null, updatedAt = now()))
         return next
     }
 
@@ -48,7 +74,7 @@ class PlaybackManager(
         synchronized(this) {
             if (!canAutoplay()) return
             val entry = QueueEntry(QueueEntry.AUTOPLAY_ID_PREFIX + now(), song, QueueEntry.AUTOPLAY_NAME, now())
-            mutableState.value = NowPlaying(entry = entry, isPlaying = true, updatedAt = now())
+            replace(NowPlaying(entry = entry, isPlaying = true, updatedAt = now()))
         }
     }
 
@@ -99,6 +125,9 @@ class PlaybackManager(
     /** Goes idle (the session ended). */
     @Synchronized
     fun stop() {
-        mutableState.value = NowPlaying()
+        replace(NowPlaying())
     }
 }
+
+/** What [PlaybackManager.castSkipVote] did: nothing ([DISABLED] by the host, [IDLE] nothing playing), counted the vote, or [SKIPPED] the song. */
+enum class SkipVoteResult { DISABLED, IDLE, RECORDED, SKIPPED }

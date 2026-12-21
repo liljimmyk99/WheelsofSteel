@@ -1,5 +1,5 @@
 import { timeLabel, nextMode, formatDuration, addErrorMessage, voteAfterTap, looksLikeLink, linkErrorMessage, atLimit, quotaLabel } from "./queue.js";
-import { positionNow, progressLabel, nowPlayingTitle } from "./nowplaying.js";
+import { positionNow, progressLabel, nowPlayingTitle, skipLabel, skipErrorMessage } from "./nowplaying.js";
 import { normalizeCode, isValidCode, validateName, joinErrorMessage, deviceId } from "./form.js";
 
 const $ = (id) => document.getElementById(id);
@@ -75,7 +75,20 @@ function renderNowPlaying() {
   $("now-progress").hidden = !song;
   if (song && song.durationMs > 0) $("now-progress").value = positionNow(nowPlaying, receivedAt, Date.now()) / song.durationMs;
   $("now-time").textContent = progressLabel(nowPlaying, receivedAt, Date.now());
+  const skip = skipLabel(nowPlaying);
+  $("skip").hidden = skip === null;
+  if (skip !== null) $("skip").textContent = skip;
 }
+
+/** Votes to skip the current song, or takes the vote back; the new tally arrives over the WebSocket. */
+$("skip").addEventListener("click", async () => {
+  try {
+    const response = await fetch("/api/skip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, vote: !nowPlaying.iVotedSkip }) });
+    $("search-note").textContent = response.ok ? "" : skipErrorMessage((await response.json()).error);
+  } catch {
+    $("search-note").textContent = skipErrorMessage();
+  }
+});
 setInterval(renderNowPlaying, 1000);
 
 /** Redraws the queue list from the last push. */

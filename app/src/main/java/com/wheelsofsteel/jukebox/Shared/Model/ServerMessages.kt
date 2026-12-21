@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
 /** Successful join: the guest keeps [token] and uses it to open the WebSocket. */
 @Serializable data class JoinResponse(val token: String, val name: String)
 
-/** Error body; [error] is one of `no_session`, `wrong_code`, `invalid_name`, `full`, `room_locked`, `kicked`, `muted`, `limit_reached`. */
+/** Error body; [error] is one of `no_session`, `wrong_code`, `invalid_name`, `full`, `room_locked`, `kicked`, `muted`, `limit_reached`, `skip_vote_disabled`, `nothing_playing`. */
 @Serializable data class ErrorResponse(val error: String)
 
 /** Pushed to every connected guest when the session changes. [type] is `session`, `ended`, or `kicked` (sent only to the removed guest, then their socket closes). */
@@ -48,4 +48,17 @@ import kotlinx.serialization.Serializable
  * nothing plays; [autoplay] is true when the jukebox picked it itself. [positionMs] is the position when this was sent; the guest page counts on from there while [isPlaying],
  * so no message is needed every second.
  */
-@Serializable data class NowPlayingUpdate(val song: Song?, val isPlaying: Boolean, val positionMs: Long, val autoplay: Boolean = false, val type: String = "nowplaying")
+@Serializable data class NowPlayingUpdate(
+    val song: Song?,
+    val isPlaying: Boolean,
+    val positionMs: Long,
+    val autoplay: Boolean = false,
+    val type: String = "nowplaying",
+    val skipEnabled: Boolean = false,
+    val skipVotes: Int = 0,
+    val skipNeeded: Int = 0,
+    val iVotedSkip: Boolean = false,
+)
+
+/** Body of `POST /api/skip`: [vote] true to vote to skip the current song, false to take the vote back. */
+@Serializable data class SkipRequest(val token: String, val vote: Boolean)

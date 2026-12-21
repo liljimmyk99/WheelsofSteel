@@ -55,3 +55,8 @@ Not covered by unit tests (needs a device): rendering, autoplay in the WebView, 
 
 ## Host controls (issue #17)
 `PlaybackControlsView` (`NowPlaying/View/components`) shows Pause/Resume and Skip under the progress bar. `NowPlayingViewModel.togglePlay` calls `PlaybackManager.setPlaying`; `skip` calls `PlaybackManager.skip()` (= `advance()`), which updates the state at once. The players and guests follow the state, so a skip does not wait on any network call. Not unit-tested: how fast Media3 and the YouTube view react on a device.
+
+## Skip by vote (issue #20)
+- Host switch "Skip by vote" plus a minus/plus share in 10% steps (`HostSettings.skipVoteEnabled`, `skipVotePercent`; `HostSettingsView` > `StepperRowView`, shared with the fair-play number). **[Guess]** defaults in `JukeboxConfig`: off, 50%, range 10..100.
+- `PlaybackManager.castSkipVote(token, vote, guestTokens)` records or withdraws a guest's vote for the current song and calls `advance()` when the pure `SkipVote.reached` says enough guests voted. Votes needed = share of current guests rounded up, at least 1; votes from guests who are no longer in the session do not count; with no guests nothing skips. It returns `SkipVoteResult` (`DISABLED`, `IDLE`, `RECORDED`, `SKIPPED`).
+- `skipVoters` is cleared on every song change (`replace`), so votes never carry to the next song. Limitation: if a guest leaves, a skip is only re-checked at the next vote, not on its own.

@@ -7,6 +7,7 @@ import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
 import com.wheelsofsteel.jukebox.Shared.Model.LibraryPage
 import com.wheelsofsteel.jukebox.Shared.Model.LinkRequest
 import com.wheelsofsteel.jukebox.Shared.Model.SearchResponse
+import com.wheelsofsteel.jukebox.Shared.Model.SkipRequest
 import com.wheelsofsteel.jukebox.Shared.Model.Song
 import com.wheelsofsteel.jukebox.Shared.Model.SongSource
 import com.wheelsofsteel.jukebox.Shared.Service.BrowsableSource
@@ -58,7 +59,7 @@ class JukeboxServerTest {
     }
     private val assets = mapOf("guest/index.html" to "<html>hi</html>", "guest/app.css" to "body{}")
 
-    private val playback = PlaybackManager(queue)
+    private val playback = PlaybackManager(queue, settings)
 
     private fun server(withPlayback: Boolean = false, block: suspend ApplicationTestBuilder.(HttpClient) -> Unit) = runBlocking {
         testApplication {
@@ -299,6 +300,32 @@ class JukeboxServerTest {
         assertEquals(HttpStatusCode.Forbidden, vote.status)
         manager.setMuted(token, false)
         assertEquals(HttpStatusCode.Created, client.post("/api/queue") { contentType(ContentType.Application.Json); setBody(AddSongRequest(token, Song(SongSource.LOCAL, "9", "New", "A", 1000))) }.status)
+    }
+
+    @Test fun skipVotesReachThePercentThenSkipAndEachGuestSeesOwnVote() = server(withPlayback = true) { client ->
+        manager.start()
+        val a = client.join("AB3K", "A").body<JoinResponse>().token
+        val b = client.join("AB3K", "B").body<JoinResponse>().token
+        suspend fun skip(token: String, vote: Boolean = true) = client.post("/api/skip") { contentType(ContentType.Application.Json); setBody(SkipRequest(token, vote)) }
+        settings.setSkipVoteEnabled(true)
+        assertEquals("nothing_playing", skip(a).body<ErrorResponse>().error)
+        settings.setSkipVoteEnabled(false)
+        queue.add(song, "x", "X"); queue.add(song.copy(sourceId = "2"), "x", "X")
+        playback.advance()
+        assertEquals("skip_vote_disabled", skip(a).body<ErrorResponse>().error)
+        settings.setSkipVoteEnabled(true) // 50% of 2 guests = 1 vote
+        manager.setMuted(b, true)
+        assertEquals(HttpStatusCode.Forbidden, skip(b).status)
+        settings.setSkipVotePercent(100)
+        client.webSocket("/ws?token=$a") {
+            assertEquals(HttpStatusCode.NoContent, skip(a).status)
+            val pushed = withTimeout(2000) { var text: String; do { text = (incoming.receive() as Frame.Text).readText() } while (!text.contains("\"iVotedSkip\":true")); text }
+            assertTrue(pushed, pushed.contains("\"skipVotes\":1") && pushed.contains("\"skipNeeded\":2") && !pushed.contains(b))
+        }
+        assertEquals("1", playback.state.value.entry?.song?.sourceId)
+        settings.setSkipVotePercent(50)
+        assertEquals(HttpStatusCode.NoContent, skip(a).status)
+        assertEquals("2", playback.state.value.entry?.song?.sourceId)
     }
 
     @Test fun kickedGuestGetsKickedMessageAndSocketClosesWhileSongsGoAway() = server { client ->

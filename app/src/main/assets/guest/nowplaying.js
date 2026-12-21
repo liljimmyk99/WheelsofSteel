@@ -18,3 +18,20 @@ export function nowPlayingTitle(update) {
   if (!update.song) return "Nothing playing yet";
   return `${update.isPlaying ? "Now playing" : "Paused"}: ${update.song.title}`;
 }
+
+/** The skip button text, or null when it should be hidden (voting off, or nothing playing). */
+export function skipLabel(update) {
+  if (!update.song || !update.skipEnabled) return null;
+  if (update.iVotedSkip) return `Take back skip vote (${update.skipVotes} of ${update.skipNeeded})`;
+  return `Vote to skip (${update.skipVotes} of ${update.skipNeeded})`;
+}
+
+/** What to tell the guest when the tablet refuses a skip vote. */
+export function skipErrorMessage(error) {
+  switch (error) {
+    case "skip_vote_disabled": return "The host has turned off skip by vote.";
+    case "nothing_playing": return "Nothing is playing right now.";
+    case "muted": return "The host has muted you, so you can't vote.";
+    default: return "Couldn't send your skip vote. Check your connection.";
+  }
+}

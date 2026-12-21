@@ -41,6 +41,17 @@ object JukeboxConfig {
     const val FAIR_PLAY_MIN_LIMIT = 1
     const val FAIR_PLAY_MAX_LIMIT = 10
 
+    /** Whether skip by vote is on when the app starts. [Guess] off, the host opts in. */
+    const val SKIP_VOTE_ENABLED_DEFAULT = false
+
+    /** Share of guests who must vote to skip the current song. [Guess] 50% (spec default, unconfirmed). */
+    const val SKIP_VOTE_DEFAULT_PERCENT = 50
+
+    /** Range and step the host picks the skip share from. [Guess] */
+    const val SKIP_VOTE_MIN_PERCENT = 10
+    const val SKIP_VOTE_MAX_PERCENT = 100
+    const val SKIP_VOTE_STEP_PERCENT = 10
+
     /** Most library songs autoplay holds in its shuffle pool, so a huge library cannot use much memory. */
     const val AUTOPLAY_POOL_MAX = 2000
 }

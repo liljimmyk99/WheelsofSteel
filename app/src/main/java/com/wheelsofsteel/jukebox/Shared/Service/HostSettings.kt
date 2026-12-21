@@ -30,6 +30,22 @@ class HostSettings {
     /** Turns the fair-play limit on or off. */
     fun setFairPlayEnabled(enabled: Boolean) { fairPlay.value = enabled }
 
+    private val skipVote = MutableStateFlow(JukeboxConfig.SKIP_VOTE_ENABLED_DEFAULT)
+
+    /** Let guests vote to skip the current song (see `SkipVote`). */
+    val skipVoteEnabled: StateFlow<Boolean> = skipVote
+
+    /** Turns skip by vote on or off. */
+    fun setSkipVoteEnabled(enabled: Boolean) { skipVote.value = enabled }
+
+    private val skipPercent = MutableStateFlow(JukeboxConfig.SKIP_VOTE_DEFAULT_PERCENT)
+
+    /** The share of guests (in percent) whose votes skip a song. */
+    val skipVotePercent: StateFlow<Int> = skipPercent
+
+    /** Sets the skip share, kept within the allowed range. */
+    fun setSkipVotePercent(value: Int) { skipPercent.value = value.coerceIn(JukeboxConfig.SKIP_VOTE_MIN_PERCENT, JukeboxConfig.SKIP_VOTE_MAX_PERCENT) }
+
     private val maxSongs = MutableStateFlow(JukeboxConfig.FAIR_PLAY_DEFAULT_LIMIT)
 
     /** The number of songs per guest used while the limit is on. */
