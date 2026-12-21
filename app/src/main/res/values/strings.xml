@@ -12,6 +12,7 @@
     <string name="open_hotspot_settings">Open hotspot settings</string>
     <string name="notification_channel">Jukebox server</string>
     <string name="notification_title">Jukebox is hosting a session</string>
+    <string name="tab_join">Join</string>
     <string name="queue_title">Queue</string>
     <string name="queue_order_by_votes">Order by votes (ties go to who was first)</string>
     <string name="queue_empty">Nothing queued yet. Guests can add songs from their phones.</string>

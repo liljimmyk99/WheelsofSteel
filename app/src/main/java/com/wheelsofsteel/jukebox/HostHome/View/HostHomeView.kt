@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -19,6 +20,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
@@ -29,6 +35,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wheelsofsteel.jukebox.HostHome.Model.HostHomeState
+import com.wheelsofsteel.jukebox.HostHome.View.components.HostTab
+import com.wheelsofsteel.jukebox.HostHome.View.components.HostTabRowView
 import com.wheelsofsteel.jukebox.HostHome.View.components.JoinAddressView
 import com.wheelsofsteel.jukebox.HostHome.View.components.NetworkGuidanceCard
 import com.wheelsofsteel.jukebox.HostHome.View.components.QrCodeView
@@ -58,11 +66,9 @@ fun HostHomeView(viewModel: HostHomeViewModel, queueViewModel: HostQueueViewMode
         HostHomeContent(
             state, onStart = viewModel::startJukebox, onEnd = viewModel::endSession,
             nowPlaying = { NowPlayingView(nowPlayingViewModel) },
-            queue = {
-                HostQueueView(queueViewModel)
-                HostGuestsView(guestsViewModel)
-                HostSettingsView(settingsViewModel)
-            },
+            queue = { HostQueueView(queueViewModel) },
+            guests = { HostGuestsView(guestsViewModel) },
+            settings = { HostSettingsView(settingsViewModel) },
         )
     }
 }
@@ -72,8 +78,9 @@ private val TWO_COLUMN_MIN_WIDTH = 840.dp
 
 /**
  * Stateless layout: state goes down, button taps go up. While hosting, a wide screen (a tablet) shows
- * [nowPlaying] as the hero on the left and the room code, QR, [queue] and the end button on the right;
- * a narrow screen stacks the same pieces in one column. [nowPlaying] and [queue] are slots filled by the caller.
+ * [nowPlaying] as the hero on the left and a tabbed column on the right (Join, [queue], [guests], [settings],
+ * with the end button under Settings); a narrow screen stacks the same pieces in one column.
+ * [nowPlaying], [queue], [guests] and [settings] are slots filled by the caller.
  */
 @Composable
 fun HostHomeContent(
@@ -82,6 +89,8 @@ fun HostHomeContent(
     onEnd: () -> Unit,
     nowPlaying: @Composable () -> Unit = {},
     queue: @Composable () -> Unit = {},
+    guests: @Composable () -> Unit = {},
+    settings: @Composable () -> Unit = {},
 ) {
     Surface(Modifier.fillMaxSize().themeTrim(), color = MaterialTheme.colorScheme.background) {
         if (state.roomCode == null) {
@@ -101,14 +110,25 @@ fun HostHomeContent(
                     Row(Modifier.fillMaxSize().padding(32.dp), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
                         // Bounded height: the player pins its buttons at the bottom and scrolls the rest itself, so only the right column scrolls.
                         Box(Modifier.weight(1.2f).fillMaxHeight()) { nowPlaying() }
-                        Column(
-                            Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(24.dp),
-                        ) {
-                            JoinSection(state)
-                            queue()
-                            EndSessionButton(onEnd)
+                        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                            var selected by rememberSaveable { mutableStateOf(HostTab.Join) }
+                            // The tab row stays put; only the selected tab's content scrolls, each from its own top.
+                            HostTabRowView(selected, onSelect = { selected = it })
+                            Column(
+                                Modifier.weight(1f).fillMaxWidth().verticalScroll(key(selected) { rememberScrollState() }),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(24.dp),
+                            ) {
+                                when (selected) {
+                                    HostTab.Join -> JoinSection(state)
+                                    HostTab.Queue -> queue()
+                                    HostTab.Guests -> guests()
+                                    HostTab.Settings -> {
+                                        settings()
+                                        EndSessionButton(onEnd)
+                                    }
+                                }
+                            }
                         }
                     }
                 } else {
@@ -120,6 +140,8 @@ fun HostHomeContent(
                         JoinSection(state)
                         nowPlaying()
                         queue()
+                        guests()
+                        settings()
                         EndSessionButton(onEnd)
                     }
                 }
