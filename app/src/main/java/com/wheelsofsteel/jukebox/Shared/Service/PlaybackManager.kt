@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
  */
 class PlaybackManager(
     private val queue: QueueManager,
+    private val settings: HostSettings = HostSettings(),
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val mutableState = MutableStateFlow(NowPlaying())
@@ -33,6 +34,22 @@ class PlaybackManager(
     fun startIfIdle() {
         if (mutableState.value.entry == null && queue.peekNext() != null) advance()
     }
+
+    /**
+     * Queue empty and nothing playing: asks [source] for a song and plays it, if the host has autoplay on.
+     * Checks again after the (suspending) lookup, because a guest may have queued a song meanwhile.
+     */
+    suspend fun autoplayIfIdle(source: AutoplaySource) {
+        if (!canAutoplay()) return
+        val song = source.next() ?: return
+        synchronized(this) {
+            if (!canAutoplay()) return
+            val entry = QueueEntry(QueueEntry.AUTOPLAY_ID_PREFIX + now(), song, QueueEntry.AUTOPLAY_NAME, now())
+            mutableState.value = NowPlaying(entry = entry, isPlaying = true, updatedAt = now())
+        }
+    }
+
+    private fun canAutoplay() = settings.autoplayEnabled.value && mutableState.value.entry == null && queue.peekNext() == null
 
     /** The song that will play after the current one, so a player can load it ahead of time. */
     fun peekNext(): QueueEntry? = queue.peekNext()

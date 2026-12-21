@@ -20,6 +20,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
@@ -46,8 +48,11 @@ class PlaybackService : MediaSessionService() {
             .build()
         player.addListener(listener)
         session = MediaSession.Builder(this, player).build()
-        val queue = (application as JukeboxApp).queueManager
-        scope.launch { queue.state.collect { manager.startIfIdle() } }
+        val app = application as JukeboxApp
+        val autoplay = ShuffleLibraryAutoplay(app.localMusicSource)
+        scope.launch { app.queueManager.state.collect { manager.startIfIdle() } }
+        // Queue ran out (or the session just started with nothing queued): fill the silence from the library.
+        scope.launch { combine(manager.state, app.queueManager.state, app.hostSettings.autoplayEnabled) { _, _, _ -> }.collectLatest { manager.autoplayIfIdle(autoplay) } }
         scope.launch { manager.state.collect { syncPlayer() } }
     }
 

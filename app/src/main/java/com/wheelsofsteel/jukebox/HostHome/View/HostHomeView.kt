@@ -31,6 +31,8 @@ import com.wheelsofsteel.jukebox.HostHome.View.components.QrCodeView
 import com.wheelsofsteel.jukebox.HostHome.View.components.RoomCodeView
 import com.wheelsofsteel.jukebox.HostHome.ViewModel.HostHomeViewModel
 import com.wheelsofsteel.jukebox.HostQueue.View.HostQueueView
+import com.wheelsofsteel.jukebox.HostSettings.View.HostSettingsView
+import com.wheelsofsteel.jukebox.HostSettings.ViewModel.HostSettingsViewModel
 import com.wheelsofsteel.jukebox.HostQueue.ViewModel.HostQueueViewModel
 import com.wheelsofsteel.jukebox.NowPlaying.View.NowPlayingView
 import com.wheelsofsteel.jukebox.NowPlaying.ViewModel.NowPlayingViewModel
@@ -39,7 +41,7 @@ import com.wheelsofsteel.jukebox.Shared.View.JukeboxTheme
 
 /** Host landing screen: wires [HostHomeViewModel] state into the stateless [HostHomeContent]. */
 @Composable
-fun HostHomeView(viewModel: HostHomeViewModel, queueViewModel: HostQueueViewModel, nowPlayingViewModel: NowPlayingViewModel) {
+fun HostHomeView(viewModel: HostHomeViewModel, queueViewModel: HostQueueViewModel, nowPlayingViewModel: NowPlayingViewModel, settingsViewModel: HostSettingsViewModel) {
     val state = viewModel.state.collectAsStateWithLifecycle().value
     KeepScreenOn(state.isHosting)
     // Back from system settings (e.g. after turning on the hotspot): pick up the new address.
@@ -48,6 +50,7 @@ fun HostHomeView(viewModel: HostHomeViewModel, queueViewModel: HostQueueViewMode
         HostHomeContent(state, onStart = viewModel::startJukebox, onEnd = viewModel::endSession) {
             NowPlayingView(nowPlayingViewModel)
             HostQueueView(queueViewModel)
+            HostSettingsView(settingsViewModel)
         }
     }
 }

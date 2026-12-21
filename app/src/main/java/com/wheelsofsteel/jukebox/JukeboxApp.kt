@@ -2,6 +2,7 @@ package com.wheelsofsteel.jukebox
 
 import android.app.Application
 import android.content.Intent
+import com.wheelsofsteel.jukebox.Shared.Service.HostSettings
 import com.wheelsofsteel.jukebox.Shared.Service.JukeboxForegroundService
 import com.wheelsofsteel.jukebox.Shared.Service.LocalMusicSource
 import com.wheelsofsteel.jukebox.Shared.Service.MediaStoreLibraryReader
@@ -21,7 +22,8 @@ import kotlinx.coroutines.launch
 class JukeboxApp : Application() {
     val sessionManager = SessionManager()
     val queueManager = QueueManager()
-    val playbackManager = PlaybackManager(queueManager)
+    val hostSettings = HostSettings()
+    val playbackManager = PlaybackManager(queueManager, hostSettings)
     val localMusicSource by lazy { LocalMusicSource(MediaStoreLibraryReader(this)) }
     val musicSources by lazy { MusicSourceRegistry(listOf(localMusicSource)) } // search is local only; YouTube is by pasted link
     /** Resolves pasted YouTube links; null when the build has no API key (local music still works). */

@@ -3,8 +3,14 @@ package com.wheelsofsteel.jukebox.Shared
 import com.wheelsofsteel.jukebox.Shared.Model.PlayTimeEstimate
 import com.wheelsofsteel.jukebox.Shared.Model.Song
 import com.wheelsofsteel.jukebox.Shared.Model.SongSource
+import com.wheelsofsteel.jukebox.Shared.Service.AutoplaySource
+import com.wheelsofsteel.jukebox.Shared.Service.BrowsableSource
+import com.wheelsofsteel.jukebox.Shared.Service.HostSettings
 import com.wheelsofsteel.jukebox.Shared.Service.PlaybackManager
+import com.wheelsofsteel.jukebox.Shared.Service.ShuffleLibraryAutoplay
 import com.wheelsofsteel.jukebox.Shared.Service.QueueManager
+import kotlin.random.Random
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -86,5 +92,53 @@ class PlaybackManagerTest {
         playback.advance()
         playback.pauseIfYouTube()
         assertFalse(playback.state.value.isPlaying)
+    }
+
+    private class FakeAutoplay(var song: Song? = Song(SongSource.LOCAL, "auto", "Auto", "Band", 5_000)) : AutoplaySource {
+        override suspend fun next() = song
+    }
+
+    @Test fun emptyQueueFallsBackToAutoplayAndMarksIt() = runBlocking {
+        playback.autoplayIfIdle(FakeAutoplay())
+        val entry = playback.state.value.entry!!
+        assertTrue(entry.isAutoplay)
+        assertEquals("Auto", entry.song.title)
+        assertTrue(playback.state.value.isPlaying)
+    }
+
+    @Test fun autoplayStaysQuietWhenSomethingPlaysIsQueuedOffOrEmpty() = runBlocking {
+        val settings = HostSettings()
+        val manager = PlaybackManager(queue, settings, now = { clock })
+        settings.setAutoplayEnabled(false)
+        manager.autoplayIfIdle(FakeAutoplay())
+        assertNull(manager.state.value.entry) // off
+        settings.setAutoplayEnabled(true)
+        add("1")
+        manager.autoplayIfIdle(FakeAutoplay())
+        assertNull(manager.state.value.entry) // a guest's song is waiting, it plays first
+        manager.advance()
+        manager.autoplayIfIdle(FakeAutoplay(Song(SongSource.LOCAL, "x", "X", "A", 1)))
+        assertEquals("1", manager.state.value.entry?.song?.sourceId) // already playing
+        manager.advance()
+        manager.autoplayIfIdle(FakeAutoplay(song = null))
+        assertNull(manager.state.value.entry) // empty library
+    }
+
+    @Test fun shuffleAutoplayPlaysEverySongOnceBeforeRepeating() = runBlocking {
+        val songs = (1..7).map { Song(SongSource.LOCAL, "$it", "T$it", "A", 1000) }
+        val library = object : BrowsableSource {
+            override suspend fun search(query: String) = emptyList<Song>()
+            override suspend fun browse(offset: Int, limit: Int) = songs.drop(offset).take(limit)
+        }
+        val autoplay = ShuffleLibraryAutoplay(library, Random(1))
+        val firstRound = List(7) { autoplay.next()!!.id }
+        assertEquals(songs.map { it.id }.toSet(), firstRound.toSet())
+        val second = List(7) { autoplay.next()!!.id }
+        assertEquals(songs.map { it.id }.toSet(), second.toSet())
+        assertTrue(firstRound.last() != second.first()) // no back-to-back repeat at the reshuffle
+        assertNull(ShuffleLibraryAutoplay(object : BrowsableSource {
+            override suspend fun search(query: String) = emptyList<Song>()
+            override suspend fun browse(offset: Int, limit: Int) = emptyList<Song>()
+        }).next())
     }
 }

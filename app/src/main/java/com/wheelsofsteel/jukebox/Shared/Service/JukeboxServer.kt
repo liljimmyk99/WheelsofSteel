@@ -219,5 +219,5 @@ private fun queueJson(queue: QueueManager, playback: PlaybackManager?, token: St
 
 /** What guests see of [state]: the song, whether it plays, and the position right now. The host's notice is not sent. */
 private fun nowPlayingJson(state: NowPlaying): String = Json { encodeDefaults = true }.encodeToString(
-    NowPlayingUpdate(state.entry?.song, state.isPlaying, state.positionAt(System.currentTimeMillis())),
+    NowPlayingUpdate(state.entry?.song, state.isPlaying, state.positionAt(System.currentTimeMillis()), state.entry?.isAutoplay == true),
 )

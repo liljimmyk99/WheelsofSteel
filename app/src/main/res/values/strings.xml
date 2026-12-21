@@ -29,6 +29,9 @@
     <string name="dismiss">Dismiss</string>
     <string name="youtube_failed">That YouTube video can\'t play here, so it was skipped.</string>
     <string name="youtube_offline">No internet connection, so the YouTube song was skipped.</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_autoplay">Autoplay</string>
+    <string name="settings_autoplay_help">When the queue is empty, play songs from this tablet in random order.</string>
     <plurals name="guest_count">
         <item quantity="one">%d guest joined</item>
         <item quantity="other">%d guests joined</item>
