@@ -29,6 +29,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.wheelsofsteel.jukebox.R
 import kotlinx.coroutines.delay
 
@@ -85,6 +87,10 @@ fun YouTubePlayerView(
     LaunchedEffect(playing, web, ready) {
         web?.evaluateJavascript(if (playing) "window.p&&p.playVideo&&p.playVideo()" else "window.p&&p.pauseVideo&&p.pauseVideo()", null)
     }
+
+    // Leaving the app or the screen turning off: pause right here. The playing-state effect above needs a recomposition frame,
+    // which may not come while the app is in the background, and YouTube must never keep playing there.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { web?.evaluateJavascript("window.p&&p.pauseVideo&&p.pauseVideo()", null) }
 
     AndroidView(
         modifier = modifier.fillMaxWidth().widthIn(min = 200.dp).heightIn(min = 200.dp).aspectRatio16by9(),
