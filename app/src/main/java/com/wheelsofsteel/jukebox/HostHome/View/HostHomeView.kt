@@ -30,24 +30,28 @@ import com.wheelsofsteel.jukebox.HostHome.View.components.NetworkGuidanceCard
 import com.wheelsofsteel.jukebox.HostHome.View.components.QrCodeView
 import com.wheelsofsteel.jukebox.HostHome.View.components.RoomCodeView
 import com.wheelsofsteel.jukebox.HostHome.ViewModel.HostHomeViewModel
+import com.wheelsofsteel.jukebox.HostQueue.View.HostQueueView
+import com.wheelsofsteel.jukebox.HostQueue.ViewModel.HostQueueViewModel
 import com.wheelsofsteel.jukebox.R
 import com.wheelsofsteel.jukebox.Shared.View.JukeboxTheme
 
 /** Host landing screen: wires [HostHomeViewModel] state into the stateless [HostHomeContent]. */
 @Composable
-fun HostHomeView(viewModel: HostHomeViewModel) {
+fun HostHomeView(viewModel: HostHomeViewModel, queueViewModel: HostQueueViewModel) {
     val state = viewModel.state.collectAsStateWithLifecycle().value
     KeepScreenOn(state.isHosting)
     // Back from system settings (e.g. after turning on the hotspot): pick up the new address.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (state.needsNetwork) viewModel.refreshNetwork() }
     JukeboxTheme {
-        HostHomeContent(state, onStart = viewModel::startJukebox, onEnd = viewModel::endSession)
+        HostHomeContent(state, onStart = viewModel::startJukebox, onEnd = viewModel::endSession) {
+            HostQueueView(queueViewModel)
+        }
     }
 }
 
-/** Stateless layout: state goes down, button taps go up. */
+/** Stateless layout: state goes down, button taps go up. [queue] is the host queue section, shown while hosting. */
 @Composable
-fun HostHomeContent(state: HostHomeState, onStart: () -> Unit, onEnd: () -> Unit) {
+fun HostHomeContent(state: HostHomeState, onStart: () -> Unit, onEnd: () -> Unit, queue: @Composable () -> Unit = {}) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(32.dp),
@@ -71,6 +75,7 @@ fun HostHomeContent(state: HostHomeState, onStart: () -> Unit, onEnd: () -> Unit
                     pluralStringResource(R.plurals.guest_count, state.guestCount, state.guestCount),
                     style = MaterialTheme.typography.titleMedium,
                 )
+                queue()
                 OutlinedButton(onClick = onEnd, Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.end_session))
                 }

@@ -11,6 +11,7 @@ import com.wheelsofsteel.jukebox.Shared.Service.MusicSource
 import com.wheelsofsteel.jukebox.Shared.Service.MusicSourceRegistry
 import com.wheelsofsteel.jukebox.Shared.Service.QueueManager
 import com.wheelsofsteel.jukebox.Shared.Model.AddSongRequest
+import com.wheelsofsteel.jukebox.Shared.Model.VoteRequest
 import com.wheelsofsteel.jukebox.Shared.Service.SessionManager
 import com.wheelsofsteel.jukebox.Shared.Service.jukeboxModule
 import io.ktor.client.HttpClient
@@ -145,5 +146,26 @@ class JukeboxServerTest {
             assertTrue(pushed, !pushed.contains(token))
         }
         assertEquals(HttpStatusCode.Conflict, add(token).status)
+    }
+
+    @Test fun votesAreStoredPerGuestAndPushedWithOwnVote() = server { client ->
+        manager.start()
+        val token = client.join("AB3K", "Dev").body<JoinResponse>().token
+        val other = client.join("AB3K", "Sam").body<JoinResponse>().token
+        client.post("/api/queue") { contentType(ContentType.Application.Json); setBody(AddSongRequest(token, song)) }
+        val entryId = queue.entries.single().id
+        suspend fun vote(t: String, id: String, v: Int) =
+            client.post("/api/vote") { contentType(ContentType.Application.Json); setBody(VoteRequest(t, id, v)) }
+        assertEquals(HttpStatusCode.Unauthorized, vote("nope", entryId, 1).status)
+        assertEquals(HttpStatusCode.NotFound, vote(token, "missing", 1).status)
+        client.webSocket("/ws?token=$token") {
+            incoming.receive(); incoming.receive() // session + queue
+            assertEquals(HttpStatusCode.NoContent, vote(token, entryId, 1).status)
+            val mine = withTimeout(2000) { (incoming.receive() as Frame.Text).readText() }
+            assertTrue(mine, mine.contains("\"score\":1") && mine.contains("\"myVote\":1"))
+            vote(other, entryId, 1) // someone else's vote changes the score but not my own vote
+            val after = withTimeout(2000) { (incoming.receive() as Frame.Text).readText() }
+            assertTrue(after, after.contains("\"score\":2") && after.contains("\"myVote\":1"))
+        }
     }
 }

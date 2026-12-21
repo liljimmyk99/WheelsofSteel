@@ -2,50 +2,93 @@ package com.wheelsofsteel.jukebox.Shared.Service
 
 import com.wheelsofsteel.jukebox.Shared.Model.AddResult
 import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
+import com.wheelsofsteel.jukebox.Shared.Model.OrderMode
+import com.wheelsofsteel.jukebox.Shared.Model.Ordering
 import com.wheelsofsteel.jukebox.Shared.Model.QueueEntry
+import com.wheelsofsteel.jukebox.Shared.Model.QueueState
 import com.wheelsofsteel.jukebox.Shared.Model.Song
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * The shared queue. The tablet is the single source of truth; the server pushes every change to
- * guests. Thread-safe because the web server calls in from its own threads. Cleared when the session ends.
+ * The shared queue with its votes and order mode. The tablet is the single source of truth; the
+ * server pushes every change to guests and the host screen observes [state]. Thread-safe because the
+ * web server calls in from its own threads. Cleared when the session ends.
  */
 class QueueManager(
     private val now: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) {
-    private val state = MutableStateFlow<List<QueueEntry>>(emptyList())
+    private val mutableState = MutableStateFlow(QueueState())
 
-    /** The queue in play order. Observe it like an `@Published` value. */
-    val entries: StateFlow<List<QueueEntry>> = state
+    /** Entries, votes and mode. Observe it like an `@Published` value. */
+    val state: StateFlow<QueueState> = mutableState
+
+    /** The queue in play order right now (applies the order mode). */
+    val entries: List<QueueEntry> get() = Ordering.order(mutableState.value)
 
     /** Adds [song] for the guest ([guestToken], [guestName]) after validating it; the client's song data is not trusted. */
     @Synchronized
     fun add(song: Song, guestToken: String, guestName: String): AddResult {
+        val current = mutableState.value
         if (song.sourceId.isBlank() || song.title.isBlank() ||
             song.title.length > JukeboxConfig.MAX_TEXT_LENGTH || song.artist.length > JukeboxConfig.MAX_TEXT_LENGTH ||
             song.durationMs < 0
         ) return AddResult.Invalid
-        if (state.value.any { it.song.id == song.id }) return AddResult.Duplicate
-        if (state.value.size >= JukeboxConfig.MAX_QUEUE_SIZE) return AddResult.QueueFull
+        if (current.entries.any { it.song.id == song.id }) return AddResult.Duplicate
+        if (current.entries.size >= JukeboxConfig.MAX_QUEUE_SIZE) return AddResult.QueueFull
         val entry = QueueEntry(newId(), song, guestName, now(), guestToken)
-        state.value = state.value + entry
+        mutableState.value = current.copy(entries = current.entries + entry)
         return AddResult.Added(entry)
     }
 
-    /** Removes an entry (host or, later, controls). Returns false if it was not there. */
+    /** Removes an entry and its votes. Returns false if it was not there. */
     @Synchronized
     fun remove(entryId: String): Boolean {
-        val before = state.value
-        state.value = before.filterNot { it.id == entryId }
-        return state.value.size != before.size
+        val current = mutableState.value
+        if (current.entries.none { it.id == entryId }) return false
+        mutableState.value = current.copy(entries = current.entries.filterNot { it.id == entryId }, votes = current.votes - entryId)
+        return true
     }
 
-    /** Empties the queue (the session ended). */
+    /**
+     * Records a guest's vote on an entry: [vote] is 1, -1, or 0 to take the vote back. One vote per
+     * guest per song, so a new vote replaces the old one. False if the entry is unknown or [vote] is not -1, 0 or 1.
+     */
+    @Synchronized
+    fun vote(entryId: String, token: String, vote: Int): Boolean {
+        val current = mutableState.value
+        if (vote !in -1..1 || current.entries.none { it.id == entryId }) return false
+        val forEntry = current.votes[entryId].orEmpty().let { if (vote == 0) it - token else it + (token to vote) }
+        mutableState.value = current.copy(votes = if (forEntry.isEmpty()) current.votes - entryId else current.votes + (entryId to forEntry))
+        return true
+    }
+
+    /** Host picks first-come or by-votes ordering. Entries and votes are kept, so switching back and forth loses nothing. */
+    @Synchronized
+    fun setMode(mode: OrderMode) {
+        mutableState.value = mutableState.value.copy(mode = mode)
+    }
+
+    /**
+     * Host drag: puts [entryId] at [toIndex] of the order shown now. The shown order becomes the base
+     * order and the mode returns to FIRST_COME, because a dragged order must not be re-sorted by votes
+     * on the next vote. False if the entry is unknown.
+     */
+    @Synchronized
+    fun move(entryId: String, toIndex: Int): Boolean {
+        val shown = Ordering.order(mutableState.value).toMutableList()
+        val entry = shown.firstOrNull { it.id == entryId } ?: return false
+        shown.remove(entry)
+        shown.add(toIndex.coerceIn(0, shown.size), entry)
+        mutableState.value = mutableState.value.copy(entries = shown, mode = OrderMode.FIRST_COME)
+        return true
+    }
+
+    /** Empties the queue and votes (the session ended). The mode goes back to the default. */
     @Synchronized
     fun clear() {
-        state.value = emptyList()
+        mutableState.value = QueueState()
     }
 }

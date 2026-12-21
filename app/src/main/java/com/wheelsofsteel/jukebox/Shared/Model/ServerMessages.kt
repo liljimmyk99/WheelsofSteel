@@ -22,3 +22,6 @@ import kotlinx.serialization.Serializable
 
 /** Pushed to every guest on each queue change (and once on connect): the whole queue, in play order. */
 @Serializable data class QueueUpdate(val items: List<QueueItem>, val type: String = "queue")
+
+/** Body of `POST /api/vote`: [vote] is 1 (up), -1 (down) or 0 (remove my vote). */
+@Serializable data class VoteRequest(val token: String, val entryId: String, val vote: Int)

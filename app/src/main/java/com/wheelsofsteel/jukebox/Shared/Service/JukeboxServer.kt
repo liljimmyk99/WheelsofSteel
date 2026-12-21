@@ -7,10 +7,12 @@ import com.wheelsofsteel.jukebox.Shared.Model.JoinRequest
 import com.wheelsofsteel.jukebox.Shared.Model.JoinResponse
 import com.wheelsofsteel.jukebox.Shared.Model.JoinResult
 import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
+import com.wheelsofsteel.jukebox.Shared.Model.Ordering
 import com.wheelsofsteel.jukebox.Shared.Model.PlayTimeEstimate
 import com.wheelsofsteel.jukebox.Shared.Model.QueueUpdate
 import com.wheelsofsteel.jukebox.Shared.Model.SearchResponse
 import com.wheelsofsteel.jukebox.Shared.Model.SessionUpdate
+import com.wheelsofsteel.jukebox.Shared.Model.VoteRequest
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.defaultForFilePath
@@ -97,9 +99,16 @@ fun Application.jukeboxModule(
     }
 
     // Push the whole queue on every change; at party scale (<= 200 rows) this is simplest and well inside 2 s.
-    launch { queue.entries.collect { hub.broadcast(queueJson(it)) } }
+    launch { queue.state.collect { hub.broadcastPerGuest { token -> queueJson(queue, token) } } }
 
     routing {
+        post("/api/vote") {
+            val request = call.receive<VoteRequest>()
+            if (!sessionManager.isValidToken(request.token)) return@post call.respond(HttpStatusCode.Unauthorized, ErrorResponse("bad_token"))
+            if (queue.vote(request.entryId, request.token, request.vote)) call.respond(HttpStatusCode.NoContent)
+            else call.respond(HttpStatusCode.NotFound, ErrorResponse("no_such_song"))
+        }
+
         post("/api/queue") {
             val request = call.receive<AddSongRequest>()
             val guest = sessionManager.guestFor(request.token)
@@ -137,10 +146,10 @@ fun Application.jukeboxModule(
                 close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "invalid token"))
                 return@webSocket
             }
-            hub.add(this)
+            hub.add(this, token)
             try {
                 sessionManager.session.value?.let { send(Frame.Text(Json.encodeToString(SessionUpdate("session", it.guests.size)))) }
-                send(Frame.Text(queueJson(queue.entries.value)))
+                send(Frame.Text(queueJson(queue, token)))
                 for (ignored in incoming) Unit // M1 guests only listen; keep the socket open until it closes
             } finally {
                 hub.remove(this)
@@ -155,5 +164,8 @@ fun Application.jukeboxModule(
     }
 }
 
-private fun queueJson(entries: List<com.wheelsofsteel.jukebox.Shared.Model.QueueEntry>): String =
-    Json { encodeDefaults = true }.encodeToString(QueueUpdate(PlayTimeEstimate.items(entries)))
+/** The queue as one guest sees it: play order, estimates, scores and that guest's own votes. */
+private fun queueJson(queue: QueueManager, token: String): String {
+    val state = queue.state.value // one snapshot, so order and scores always match
+    return Json { encodeDefaults = true }.encodeToString(QueueUpdate(PlayTimeEstimate.items(Ordering.order(state), state, token)))
+}

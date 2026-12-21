@@ -9,7 +9,9 @@ object PlayTimeEstimate {
     fun startsInMs(entries: List<QueueEntry>): List<Long> =
         entries.runningFold(0L) { total, entry -> total + entry.song.durationMs }.dropLast(1)
 
-    /** Pairs every entry with its estimate, ready to send to guests. */
-    fun items(entries: List<QueueEntry>): List<QueueItem> =
-        entries.zip(startsInMs(entries)) { entry, wait -> QueueItem(entry, wait) }
+    /** Pairs every entry with its estimate, its score and [token]'s own vote, ready to send to that guest. */
+    fun items(entries: List<QueueEntry>, state: QueueState, token: String?): List<QueueItem> =
+        entries.zip(startsInMs(entries)) { entry, wait ->
+            QueueItem(entry, wait, state.score(entry.id), state.votes[entry.id]?.get(token) ?: 0)
+        }
 }

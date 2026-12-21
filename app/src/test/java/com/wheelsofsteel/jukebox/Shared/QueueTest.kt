@@ -19,7 +19,7 @@ class QueueTest {
     @Test fun addsInOrderAndStampsWhoAndWhen() {
         queue.add(song("1"), "tok1", "Dev")
         queue.add(song("2"), "tok2", "Sam")
-        val entries = queue.entries.value
+        val entries = queue.entries
         assertEquals(listOf("Dev", "Sam"), entries.map { it.addedBy })
         assertEquals(listOf(0L, 1L), entries.map { it.addedAt })
     }
@@ -36,19 +36,19 @@ class QueueTest {
 
     @Test fun removeAndClear() {
         queue.add(song("1"), "t", "n")
-        val id = queue.entries.value.single().id
+        val id = queue.entries.single().id
         assertTrue(queue.remove(id))
         assertTrue(!queue.remove(id))
         queue.add(song("2"), "t", "n")
         queue.clear()
-        assertTrue(queue.entries.value.isEmpty())
+        assertTrue(queue.entries.isEmpty())
     }
 
     @Test fun estimateIsSumOfDurationsAhead() {
         queue.add(song("1", 60_000), "t", "n")
         queue.add(song("2", 90_000), "t", "n")
         queue.add(song("3", 30_000), "t", "n")
-        assertEquals(listOf(0L, 60_000L, 150_000L), PlayTimeEstimate.startsInMs(queue.entries.value))
+        assertEquals(listOf(0L, 60_000L, 150_000L), PlayTimeEstimate.startsInMs(queue.entries))
         assertTrue(PlayTimeEstimate.startsInMs(emptyList()).isEmpty())
     }
 }

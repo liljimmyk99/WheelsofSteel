@@ -1,4 +1,4 @@
-import { timeLabel, nextMode, formatDuration, addErrorMessage } from "./queue.js";
+import { timeLabel, nextMode, formatDuration, addErrorMessage, voteAfterTap } from "./queue.js";
 import { normalizeCode, isValidCode, validateName, joinErrorMessage } from "./form.js";
 
 const $ = (id) => document.getElementById(id);
@@ -28,18 +28,45 @@ function row(song, metaText, ...buttons) {
   return li;
 }
 
+/** One up/down arrow; [mine] is the guest's current vote, so the pressed state is announced. */
+function voteButton(entryId, song, mine, direction, glyph, verb) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = glyph;
+  button.setAttribute("aria-label", `${verb} ${song.title}`);
+  button.setAttribute("aria-pressed", String(mine === direction));
+  button.onclick = () => sendVote(entryId, voteAfterTap(mine, direction));
+  return button;
+}
+
+/** Sends a vote; the updated queue (and any reorder) comes back over the WebSocket. */
+async function sendVote(entryId, vote) {
+  try {
+    await fetch("/api/vote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, entryId, vote }) });
+  } catch {
+    $("search-note").textContent = "Couldn't send your vote. Check your connection.";
+  }
+}
+
 /** Redraws the queue list from the last push. */
 function renderQueue() {
   $("queue-empty").hidden = items.length > 0;
   $("queue").replaceChildren(...items.map((item, i) => {
-    const { song, addedBy } = item.entry;
+    const { id, song, addedBy } = item.entry;
     const when = document.createElement("button");
     when.type = "button";
     when.className = "when";
     when.textContent = timeLabel(i, item.startsInMs, mode);
     when.setAttribute("aria-label", `${when.textContent}. Tap to switch between position and estimated time.`);
     when.onclick = () => { mode = nextMode(mode); renderQueue(); };
-    return row(song, `${song.artist} · ${formatDuration(song.durationMs)} · added by ${addedBy}`, when);
+    const votes = document.createElement("span");
+    votes.className = "votes";
+    const score = document.createElement("span");
+    score.className = "score";
+    score.textContent = item.score;
+    score.setAttribute("aria-label", `${item.score} votes`);
+    votes.append(voteButton(id, song, item.myVote, 1, "▲", "Upvote"), score, voteButton(id, song, item.myVote, -1, "▼", "Downvote"));
+    return row(song, `${song.artist} · ${formatDuration(song.durationMs)} · added by ${addedBy}`, when, votes);
   }));
 }
 

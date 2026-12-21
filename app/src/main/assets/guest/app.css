@@ -48,4 +48,9 @@ h2 { font-size: 1.5rem; margin: 2rem 0 0.5rem; }
 .songs .meta { display: block; font-size: 0.875rem; }
 .songs button { width: auto; min-width: 3rem; min-height: 3rem; margin: 0; padding: 0 0.875rem; }
 .songs .when { color: var(--ink); background: transparent; border: 2px solid var(--line); }
+.votes { display: flex; align-items: center; gap: 0.25rem; }
+.votes .score { min-width: 1.75rem; text-align: center; font-weight: 700; }
+.songs .votes button { min-width: 3rem; padding: 0; color: var(--ink); background: transparent; border: 2px solid var(--line); }
+.songs .votes button[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
+.songs li { flex-wrap: wrap; }
 [hidden] { display: none; }
