@@ -3,6 +3,7 @@ package com.wheelsofsteel.jukebox.HostSettings.ViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
+import com.wheelsofsteel.jukebox.Shared.Model.ThemeId
 import com.wheelsofsteel.jukebox.Shared.Service.HostSettings
 import com.wheelsofsteel.jukebox.Shared.Service.QueueManager
 import com.wheelsofsteel.jukebox.Shared.Service.SessionManager
@@ -62,6 +63,12 @@ class HostSettingsViewModel(private val settings: HostSettings, private val queu
 
     /** The host taps minus or plus ([delta] -1 or 1); moves the share by one step, kept in range by the setting. */
     fun changeSkipPercent(delta: Int) = settings.setSkipVotePercent(settings.skipVotePercent.value + delta * JukeboxConfig.SKIP_VOTE_STEP_PERCENT)
+
+    /** The chosen theme. */
+    val theme: StateFlow<ThemeId> = settings.currentTheme
+
+    /** The host picks a theme; the tablet and all guest phones switch at once. */
+    fun setTheme(id: ThemeId) = settings.setTheme(id)
 
     /** The host flips the autoplay switch. */
     fun setAutoplay(enabled: Boolean) = settings.setAutoplayEnabled(enabled)

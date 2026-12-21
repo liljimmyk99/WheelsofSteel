@@ -16,6 +16,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wheelsofsteel.jukebox.HostSettings.View.components.StepperRowView
 import com.wheelsofsteel.jukebox.HostSettings.View.components.SwitchRowView
+import com.wheelsofsteel.jukebox.HostSettings.View.components.ThemePickerView
+import com.wheelsofsteel.jukebox.Shared.Model.ThemeId
 import com.wheelsofsteel.jukebox.HostSettings.ViewModel.HostSettingsViewModel
 import com.wheelsofsteel.jukebox.R
 import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
@@ -24,6 +26,7 @@ import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
 @Composable
 fun HostSettingsView(viewModel: HostSettingsViewModel, modifier: Modifier = Modifier) {
     HostSettingsContent(
+        viewModel.theme.collectAsStateWithLifecycle().value, viewModel::setTheme,
         viewModel.autoplayEnabled.collectAsStateWithLifecycle().value, viewModel::setAutoplay,
         viewModel.explicitFilterEnabled.collectAsStateWithLifecycle().value, viewModel::setExplicitFilter,
         viewModel.queueLocked.collectAsStateWithLifecycle().value, viewModel::setQueueLocked,
@@ -38,6 +41,8 @@ fun HostSettingsView(viewModel: HostSettingsViewModel, modifier: Modifier = Modi
 /** Stateless layout: one labelled switch per setting. */
 @Composable
 fun HostSettingsContent(
+    theme: ThemeId,
+    onTheme: (ThemeId) -> Unit,
     autoplay: Boolean,
     onAutoplay: (Boolean) -> Unit,
     explicitFilter: Boolean,
@@ -58,6 +63,7 @@ fun HostSettingsContent(
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall)
+        ThemePickerView(theme, onTheme)
         SwitchRowView(stringResource(R.string.settings_autoplay), stringResource(R.string.settings_autoplay_help), autoplay, onAutoplay)
         SwitchRowView(stringResource(R.string.settings_explicit), stringResource(R.string.settings_explicit_help), explicitFilter, onExplicitFilter)
         SwitchRowView(stringResource(R.string.settings_lock), stringResource(R.string.settings_lock_help), queueLocked, onQueueLocked)

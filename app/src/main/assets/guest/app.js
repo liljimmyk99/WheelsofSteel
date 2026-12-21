@@ -1,6 +1,7 @@
 import { timeLabel, nextMode, formatDuration, addErrorMessage, voteAfterTap, looksLikeLink, linkErrorMessage, atLimit, quotaLabel } from "./queue.js";
 import { positionNow, progressLabel, nowPlayingTitle, skipLabel, skipErrorMessage } from "./nowplaying.js";
 import { NEXT_NOTIFICATIONS_ENABLED, createNextWatcher, loadOptIn, saveOptIn } from "./notify.js";
+import { applyTheme } from "./theme.js";
 import { normalizeCode, isValidCode, validateName, joinErrorMessage, deviceId } from "./form.js";
 
 const $ = (id) => document.getElementById(id);
@@ -238,6 +239,8 @@ function connect(token) {
       ended = true;
       sessionStorage.removeItem(SAVED);
       show("ended");
+    } else if (update.type === "theme") {
+      applyTheme(document.documentElement, update.theme);
     } else if (update.type === "nowplaying") {
       nowPlaying = update;
       receivedAt = Date.now();

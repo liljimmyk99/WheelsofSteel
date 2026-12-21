@@ -1,6 +1,7 @@
 package com.wheelsofsteel.jukebox.Shared.Service
 
 import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
+import com.wheelsofsteel.jukebox.Shared.Model.ThemeId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -13,6 +14,14 @@ class HostSettings {
 
     /** Turns autoplay on or off. */
     fun setAutoplayEnabled(enabled: Boolean) { autoplay.value = enabled }
+
+    private val theme = MutableStateFlow(ThemeId.DEFAULT)
+
+    /** The look of the tablet and every guest phone. */
+    val currentTheme: StateFlow<ThemeId> = theme
+
+    /** Switches the theme; the server pushes it to guests at once. */
+    fun setTheme(id: ThemeId) { theme.value = id }
 
     private val explicitFilter = MutableStateFlow(JukeboxConfig.EXPLICIT_FILTER_DEFAULT)
 

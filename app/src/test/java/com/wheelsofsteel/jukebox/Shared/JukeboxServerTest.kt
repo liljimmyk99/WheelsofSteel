@@ -18,6 +18,7 @@ import com.wheelsofsteel.jukebox.Shared.Service.QueueManager
 import com.wheelsofsteel.jukebox.Shared.Service.YouTubeLinkResolver
 import com.wheelsofsteel.jukebox.Shared.Model.AddSongRequest
 import com.wheelsofsteel.jukebox.Shared.Model.VoteRequest
+import com.wheelsofsteel.jukebox.Shared.Model.ThemeId
 import com.wheelsofsteel.jukebox.Shared.Service.HostSettings
 import com.wheelsofsteel.jukebox.Shared.Service.SessionManager
 import com.wheelsofsteel.jukebox.Shared.Service.jukeboxModule
@@ -117,6 +118,21 @@ class JukeboxServerTest {
             assertEquals("""{"type":"session","guests":2}""", withTimeout(2000) { (incoming.receive() as Frame.Text).readText() })
             manager.end()
             assertEquals("""{"type":"ended"}""", withTimeout(2000) { (incoming.receive() as Frame.Text).readText() })
+        }
+    }
+
+    @Test fun guestsGetTheThemeOnConnectAndWhenTheHostChangesIt() = runBlocking {
+        testApplication {
+            application { jukeboxModule(manager, MusicSourceRegistry(listOf(source)), queue, settings = settings) { path -> assets[path]?.byteInputStream() } }
+            val client = createClient { install(ContentNegotiation) { json() }; install(WebSockets) }
+            manager.start()
+            val token = client.join("AB3K", "Dev").body<JoinResponse>().token
+            client.webSocket("/ws?token=$token") {
+                suspend fun untilTheme(wire: String) { while (withTimeout(2000) { (incoming.receive() as Frame.Text).readText() } != """{"theme":"$wire","type":"theme"}""") Unit }
+                untilTheme("modern")
+                settings.setTheme(ThemeId.NEON)
+                untilTheme("neon")
+            }
         }
     }
 

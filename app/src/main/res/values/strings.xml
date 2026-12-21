@@ -66,6 +66,14 @@
     <string name="settings_skip_percent">Guests needed: %1$d%%</string>
     <string name="settings_skip_percent_less">Lower the share of guests needed to skip</string>
     <string name="settings_skip_percent_more">Raise the share of guests needed to skip</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_help">Changes colors, type and decoration on this tablet and every guest\'s phone.</string>
+    <string name="theme_modern">Modern</string>
+    <string name="theme_retro">Retro 1950s</string>
+    <string name="theme_neon">Neon arcade</string>
+    <string name="theme_vinyl">Vinyl lounge</string>
+    <string name="theme_cassette">Cassette mixtape</string>
+    <string name="theme_tiki">Tiki backyard</string>
     <string name="settings_title">Settings</string>
     <string name="settings_autoplay">Autoplay</string>
     <string name="settings_autoplay_help">When the queue is empty, play songs from this tablet in random order.</string>

@@ -1,5 +1,7 @@
 package com.wheelsofsteel.jukebox.Shared.Service
 
+import com.wheelsofsteel.jukebox.Shared.Model.ThemeId
+import com.wheelsofsteel.jukebox.Shared.Model.ThemeUpdate
 import com.wheelsofsteel.jukebox.Shared.Model.AddResult
 import com.wheelsofsteel.jukebox.Shared.Model.AddSongRequest
 import com.wheelsofsteel.jukebox.Shared.Model.ErrorResponse
@@ -66,6 +68,7 @@ class JukeboxServer(
     private val library: BrowsableSource? = null,
     private val youtube: YouTubeLinkResolver? = null,
     private val playback: PlaybackManager? = null,
+    private val settings: HostSettings? = null,
     private val port: Int = JukeboxConfig.SERVER_PORT,
 ) {
     private var engine: io.ktor.server.engine.EmbeddedServer<*, *>? = null
@@ -73,7 +76,7 @@ class JukeboxServer(
     /** Starts listening on all interfaces without blocking. Throws if the port is taken. */
     fun start() {
         engine = embeddedServer(CIO, port = port, host = "0.0.0.0") {
-            jukeboxModule(sessionManager, musicSources, queue, library, youtube, playback, openAsset)
+            jukeboxModule(sessionManager, musicSources, queue, library, youtube, playback, settings, openAsset)
         }.start(wait = false)
     }
 
@@ -92,6 +95,7 @@ fun Application.jukeboxModule(
     library: BrowsableSource? = null,
     youtube: YouTubeLinkResolver? = null,
     playback: PlaybackManager? = null,
+    settings: HostSettings? = null,
     openAsset: (String) -> InputStream?,
 ) {
     val hub = GuestHub()
@@ -137,6 +141,9 @@ fun Application.jukeboxModule(
                 .collect { hub.broadcastPerGuest { token -> nowPlayingJson(manager, sessionManager, token) } }
         }
     }
+
+    // The host's theme reaches every guest phone at once.
+    settings?.let { s -> launch { s.currentTheme.collect { hub.broadcast(themeJson(it)) } } }
 
     routing {
         post("/api/vote") {
@@ -235,6 +242,7 @@ fun Application.jukeboxModule(
                 sessionManager.session.value?.let { send(Frame.Text(Json.encodeToString(SessionUpdate("session", it.guests.size)))) }
                 send(Frame.Text(queueJson(queue, playback, token)))
                 playback?.let { send(Frame.Text(nowPlayingJson(it, sessionManager, token))) }
+                settings?.let { send(Frame.Text(themeJson(it.currentTheme.value))) }
                 for (ignored in incoming) Unit // M1 guests only listen; keep the socket open until it closes
             } finally {
                 hub.remove(this)
@@ -272,3 +280,6 @@ private fun nowPlayingJson(playback: PlaybackManager, sessionManager: SessionMan
         ),
     )
 }
+
+/** The theme message for guests. */
+private fun themeJson(theme: ThemeId): String = Json { encodeDefaults = true }.encodeToString(ThemeUpdate(theme.wireId))

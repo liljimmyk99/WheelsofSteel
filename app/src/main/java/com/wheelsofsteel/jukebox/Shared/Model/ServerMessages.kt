@@ -63,3 +63,6 @@ import kotlinx.serialization.Serializable
 
 /** Body of `POST /api/skip`: [vote] true to vote to skip the current song, false to take the vote back. */
 @Serializable data class SkipRequest(val token: String, val vote: Boolean)
+
+/** Pushed to every guest on connect and whenever the host picks another theme; [theme] is a `ThemeId.wireId`. */
+@Serializable data class ThemeUpdate(val theme: String, val type: String = "theme")
