@@ -1,0 +1,124 @@
+package com.wheelsofsteel.jukebox.Shared.Service
+
+import android.content.ContentUris
+import android.provider.MediaStore
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import com.wheelsofsteel.jukebox.JukeboxApp
+import com.wheelsofsteel.jukebox.R
+import com.wheelsofsteel.jukebox.Shared.Model.QueueEntry
+import com.wheelsofsteel.jukebox.Shared.Model.SongSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+
+/**
+ * Plays the tablet's own songs with Media3 in a background service, so music keeps going with the screen
+ * off or the app in the background. Its [MediaSession] gives the notification and lock-screen controls.
+ *
+ * [PlaybackManager] decides *what* plays; this service only follows it. The player holds the current
+ * song plus, when it is also local, the next one already loaded, so songs change without a gap.
+ * YouTube songs are not played here (they need the on-screen player), the player just stays empty.
+ */
+class PlaybackService : MediaSessionService() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var session: MediaSession? = null
+    private lateinit var player: ExoPlayer
+    private lateinit var manager: PlaybackManager
+
+    override fun onCreate() {
+        super.onCreate()
+        manager = (application as JukeboxApp).playbackManager
+        player = ExoPlayer.Builder(this)
+            .setAudioAttributes(AudioAttributes.Builder().setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).setUsage(C.USAGE_MEDIA).build(), true)
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_LOCAL) // keeps the CPU awake for local files through Doze
+            .build()
+        player.addListener(listener)
+        session = MediaSession.Builder(this, player).build()
+        val queue = (application as JukeboxApp).queueManager
+        scope.launch { queue.state.collect { manager.startIfIdle() } }
+        scope.launch { manager.state.collect { syncPlayer() } }
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    override fun onDestroy() {
+        scope.cancel()
+        session?.release()
+        player.release()
+        session = null
+        super.onDestroy()
+    }
+
+    /** Makes the player match the manager: current song loaded, next local song queued behind it, play/pause the same. */
+    private fun syncPlayer() {
+        val state = manager.state.value
+        val current = state.entry?.takeIf { it.song.source == SongSource.LOCAL }
+        if (current == null) {
+            if (player.mediaItemCount > 0) player.clearMediaItems()
+            return
+        }
+        if (player.currentMediaItem?.mediaId != current.id) {
+            player.setMediaItem(mediaItem(current))
+            player.prepare()
+        }
+        // Keep exactly one item after the current one: the next song, if it is local.
+        val next = manager.peekNext()?.takeIf { it.song.source == SongSource.LOCAL }
+        val queued = if (player.mediaItemCount > 1) player.getMediaItemAt(1).mediaId else null
+        if (queued != next?.id) {
+            if (player.mediaItemCount > 1) player.removeMediaItems(1, player.mediaItemCount)
+            if (next != null) player.addMediaItem(mediaItem(next))
+        }
+        if (player.playWhenReady != state.isPlaying) player.playWhenReady = state.isPlaying
+    }
+
+    private fun mediaItem(entry: QueueEntry): MediaItem = MediaItem.Builder()
+        .setMediaId(entry.id)
+        .setUri(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, entry.song.sourceId.toLong()))
+        .setMediaMetadata(MediaMetadata.Builder().setTitle(entry.song.title).setArtist(entry.song.artist).build())
+        .build()
+
+    private val listener = object : Player.Listener {
+        /** The player moved on by itself (or the notification's skip button): tell the manager, which pops the queue. */
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (mediaItem != null && mediaItem.mediaId != manager.state.value.entry?.id) {
+                manager.advance()
+                syncPlayer() // the queue may have changed since the next song was loaded
+            }
+        }
+
+        /** Pause/resume from the lock screen or notification. */
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (player.mediaItemCount > 0) manager.setPlaying(playWhenReady)
+        }
+
+        override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) manager.reportProgress(newPosition.positionMs)
+        }
+
+        /** The last loaded song finished: move on (to the next queued song, or idle). */
+        override fun onPlaybackStateChanged(state: Int) {
+            if (state == Player.STATE_ENDED) {
+                manager.advance()
+                syncPlayer()
+            }
+        }
+
+        /** A file that will not play (deleted, no permission): skip it and tell the host. */
+        override fun onPlayerError(error: PlaybackException) {
+            manager.fail(getString(R.string.playback_failed, manager.state.value.entry?.song?.title.orEmpty()))
+            syncPlayer()
+        }
+    }
+}

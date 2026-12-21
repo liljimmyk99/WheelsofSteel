@@ -1,0 +1,79 @@
+package com.wheelsofsteel.jukebox.Shared
+
+import com.wheelsofsteel.jukebox.Shared.Model.PlayTimeEstimate
+import com.wheelsofsteel.jukebox.Shared.Model.Song
+import com.wheelsofsteel.jukebox.Shared.Model.SongSource
+import com.wheelsofsteel.jukebox.Shared.Service.PlaybackManager
+import com.wheelsofsteel.jukebox.Shared.Service.QueueManager
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PlaybackManagerTest {
+    private var clock = 0L
+    private var ids = 0
+    private val queue = QueueManager(now = { clock }, newId = { "e${ids++}" })
+    private val playback = PlaybackManager(queue, now = { clock })
+    private fun add(id: String, ms: Long = 10_000) = queue.add(Song(SongSource.LOCAL, id, "T$id", "A", ms), "tok", "Dev")
+
+    @Test fun popNextTakesTheHeadAndItsVotes() {
+        add("1"); add("2")
+        val first = queue.entries.first()
+        queue.vote(first.id, "g", 1)
+        assertEquals("1", queue.popNext()?.song?.sourceId)
+        assertEquals(listOf("2"), queue.entries.map { it.song.sourceId })
+        assertTrue(queue.state.value.votes.isEmpty())
+        queue.popNext()
+        assertNull(queue.popNext())
+    }
+
+    @Test fun advancePlaysQueueInOrderThenGoesIdle() {
+        add("1"); add("2")
+        assertEquals("1", playback.advance()?.song?.sourceId)
+        assertTrue(playback.state.value.isPlaying)
+        assertEquals("2", playback.peekNext()?.song?.sourceId)
+        playback.advance()
+        assertNull(playback.advance())
+        assertFalse(playback.state.value.isPlaying)
+        assertNull(playback.state.value.entry)
+    }
+
+    @Test fun startIfIdleOnlyStartsWhenNothingPlays() {
+        playback.startIfIdle()
+        assertNull(playback.state.value.entry)
+        add("1"); add("2")
+        playback.startIfIdle()
+        playback.startIfIdle() // already playing, must not skip song 1
+        assertEquals("1", playback.state.value.entry?.song?.sourceId)
+    }
+
+    @Test fun pauseKeepsPositionAndResumeContinuesFromIt() {
+        add("1")
+        playback.advance()
+        clock = 4_000
+        playback.setPlaying(false)
+        clock = 9_000 // paused time must not count
+        assertEquals(4_000, playback.state.value.positionAt(clock))
+        playback.setPlaying(true)
+        clock = 10_000
+        assertEquals(5_000, playback.state.value.positionAt(clock))
+        assertEquals(5_000, playback.state.value.remainingAt(clock))
+    }
+
+    @Test fun failSkipsToTheNextSongWithANotice() {
+        add("1"); add("2")
+        playback.advance()
+        playback.fail("skipped")
+        assertEquals("2", playback.state.value.entry?.song?.sourceId)
+        assertEquals("skipped", playback.state.value.notice)
+        playback.clearNotice()
+        assertNull(playback.state.value.notice)
+    }
+
+    @Test fun estimatesAddTheRemainingTimeOfTheCurrentSong() {
+        add("1", 10_000); add("2", 20_000)
+        assertEquals(listOf(7_000L, 17_000L), PlayTimeEstimate.startsInMs(queue.entries, currentRemainingMs = 7_000))
+    }
+}

@@ -41,6 +41,8 @@ import io.ktor.websocket.send
 import java.io.InputStream
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -57,6 +59,7 @@ class JukeboxServer(
     private val queue: QueueManager = QueueManager(),
     private val library: BrowsableSource? = null,
     private val youtube: YouTubeLinkResolver? = null,
+    private val playback: PlaybackManager? = null,
     private val port: Int = JukeboxConfig.SERVER_PORT,
 ) {
     private var engine: io.ktor.server.engine.EmbeddedServer<*, *>? = null
@@ -64,7 +67,7 @@ class JukeboxServer(
     /** Starts listening on all interfaces without blocking. Throws if the port is taken. */
     fun start() {
         engine = embeddedServer(CIO, port = port, host = "0.0.0.0") {
-            jukeboxModule(sessionManager, musicSources, queue, library, youtube, openAsset)
+            jukeboxModule(sessionManager, musicSources, queue, library, youtube, playback, openAsset)
         }.start(wait = false)
     }
 
@@ -82,6 +85,7 @@ fun Application.jukeboxModule(
     queue: QueueManager = QueueManager(),
     library: BrowsableSource? = null,
     youtube: YouTubeLinkResolver? = null,
+    playback: PlaybackManager? = null,
     openAsset: (String) -> InputStream?,
 ) {
     val hub = GuestHub()
@@ -105,7 +109,15 @@ fun Application.jukeboxModule(
     }
 
     // Push the whole queue on every change; at party scale (<= 200 rows) this is simplest and well inside 2 s.
-    launch { queue.state.collect { hub.broadcastPerGuest { token -> queueJson(queue, token) } } }
+    launch { queue.state.collect { hub.broadcastPerGuest { token -> queueJson(queue, playback, token) } } }
+
+    // Estimates depend on the current song, so a song change or a pause re-sends the queue too.
+    playback?.let { manager ->
+        launch {
+            manager.state.map { it.entry?.id to it.isPlaying }.distinctUntilChanged()
+                .collect { hub.broadcastPerGuest { token -> queueJson(queue, playback, token) } }
+        }
+    }
 
     routing {
         post("/api/vote") {
@@ -178,7 +190,7 @@ fun Application.jukeboxModule(
             hub.add(this, token)
             try {
                 sessionManager.session.value?.let { send(Frame.Text(Json.encodeToString(SessionUpdate("session", it.guests.size)))) }
-                send(Frame.Text(queueJson(queue, token)))
+                send(Frame.Text(queueJson(queue, playback, token)))
                 for (ignored in incoming) Unit // M1 guests only listen; keep the socket open until it closes
             } finally {
                 hub.remove(this)
@@ -194,7 +206,7 @@ fun Application.jukeboxModule(
 }
 
 /** The queue as one guest sees it: play order, estimates, scores and that guest's own votes. */
-private fun queueJson(queue: QueueManager, token: String): String {
+private fun queueJson(queue: QueueManager, playback: PlaybackManager?, token: String): String {
     val state = queue.state.value // one snapshot, so order and scores always match
-    return Json { encodeDefaults = true }.encodeToString(QueueUpdate(PlayTimeEstimate.items(Ordering.order(state), state, token)))
+    return Json { encodeDefaults = true }.encodeToString(QueueUpdate(PlayTimeEstimate.items(Ordering.order(state), state, token, playback?.state?.value?.remainingAt(System.currentTimeMillis()) ?: 0)))
 }

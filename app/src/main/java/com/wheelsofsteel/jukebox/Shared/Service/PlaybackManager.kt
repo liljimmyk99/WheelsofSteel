@@ -1,0 +1,73 @@
+package com.wheelsofsteel.jukebox.Shared.Service
+
+import com.wheelsofsteel.jukebox.Shared.Model.NowPlaying
+import com.wheelsofsteel.jukebox.Shared.Model.QueueEntry
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Single source of truth for what is playing. The players (Media3 for local songs, the YouTube view)
+ * report into it and the screens and the web server observe [state]; the manager itself plays nothing,
+ * so its rules can be unit-tested. It takes songs from the [queue] one at a time.
+ */
+class PlaybackManager(
+    private val queue: QueueManager,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private val mutableState = MutableStateFlow(NowPlaying())
+
+    /** The current song and its progress. Observe it like an `@Published` value. */
+    val state: StateFlow<NowPlaying> = mutableState
+
+    /** Starts the next queued song (this is also "skip" and "the song ended"). Returns it, or null if the queue is empty and playback goes idle. */
+    @Synchronized
+    fun advance(): QueueEntry? {
+        val next = queue.popNext()
+        mutableState.value = NowPlaying(entry = next, isPlaying = next != null, updatedAt = now())
+        return next
+    }
+
+    /** Starts playing when nothing is playing and a song is waiting; called whenever the queue changes. */
+    @Synchronized
+    fun startIfIdle() {
+        if (mutableState.value.entry == null && queue.peekNext() != null) advance()
+    }
+
+    /** The song that will play after the current one, so a player can load it ahead of time. */
+    fun peekNext(): QueueEntry? = queue.peekNext()
+
+    /** Pauses or resumes the current song; a no-op while idle or when it already is in that state. */
+    @Synchronized
+    fun setPlaying(playing: Boolean) {
+        val current = mutableState.value
+        if (current.entry == null || current.isPlaying == playing) return
+        mutableState.value = current.copy(isPlaying = playing, positionMs = current.positionAt(now()), updatedAt = now())
+    }
+
+    /** A player reports where it is (after a seek or when it resumes) so the stored position stays honest. */
+    @Synchronized
+    fun reportProgress(positionMs: Long) {
+        val current = mutableState.value
+        if (current.entry == null) return
+        mutableState.value = current.copy(positionMs = positionMs, updatedAt = now())
+    }
+
+    /** The current song cannot play (file missing, YouTube offline): skip it and keep [notice] for the host to read. */
+    @Synchronized
+    fun fail(notice: String) {
+        advance()
+        mutableState.value = mutableState.value.copy(notice = notice)
+    }
+
+    /** Hides the host's notice once it has been read. */
+    @Synchronized
+    fun clearNotice() {
+        mutableState.value = mutableState.value.copy(notice = null)
+    }
+
+    /** Goes idle (the session ended). */
+    @Synchronized
+    fun stop() {
+        mutableState.value = NowPlaying()
+    }
+}
