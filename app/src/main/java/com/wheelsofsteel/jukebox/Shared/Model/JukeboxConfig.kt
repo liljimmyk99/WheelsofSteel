@@ -22,13 +22,4 @@ object JukeboxConfig {
 
     /** Most songs one library page returns. */
     const val LIBRARY_PAGE_SIZE = 50
-
-    /** YouTube search needs at least this many characters, so typing does not burn quota on 1-letter queries. [Guess] */
-    const val YOUTUBE_MIN_QUERY = 3
-
-    /** Quota units we allow per day. The API default is 10,000: a search costs 100 and a lookup 1, so about 99 searches. [Guess] */
-    const val YOUTUBE_DAILY_QUOTA = 10_000
-
-    /** YouTube video category 10 = Music. [Guess] that this finds what guests want; set to null to search everything. */
-    val YOUTUBE_MUSIC_CATEGORY: String? = "10"
 }

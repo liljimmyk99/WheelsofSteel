@@ -1,4 +1,4 @@
-import { timeLabel, nextMode, formatDuration, addErrorMessage, voteAfterTap } from "./queue.js";
+import { timeLabel, nextMode, formatDuration, addErrorMessage, voteAfterTap, looksLikeLink, linkErrorMessage } from "./queue.js";
 import { normalizeCode, isValidCode, validateName, joinErrorMessage } from "./form.js";
 
 const $ = (id) => document.getElementById(id);
@@ -123,11 +123,25 @@ $("more").addEventListener("click", browse);
 let searchTimer;
 let searchSeq = 0; // ignore a slow response that arrives after a newer search
 
+/** A pasted YouTube link: the tablet looks the video up and it is listed like a search result, ready to Add. */
+async function lookUpLink(url, seq) {
+  try {
+    const response = await fetch("/api/link", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, url }) });
+    const body = await response.json();
+    if (seq !== searchSeq) return;
+    $("results").replaceChildren(...(response.ok ? [songRow(body)] : []));
+    $("search-note").textContent = response.ok ? "" : linkErrorMessage(body.error);
+  } catch {
+    if (seq === searchSeq) $("search-note").textContent = linkErrorMessage();
+  }
+}
+
 /** Searches as the guest types (250 ms after the last key) and lists results with an Add button. */
 async function search() {
   const q = $("search").value.trim();
   const seq = ++searchSeq;
   if (!q) { $("results").replaceChildren(); $("search-note").textContent = ""; return; }
+  if (looksLikeLink(q)) return lookUpLink(q, seq);
   try {
     const response = await fetch(`/api/search?q=${encodeURIComponent(q)}&token=${token}`);
     const body = await response.json();

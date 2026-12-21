@@ -7,6 +7,7 @@ import com.wheelsofsteel.jukebox.Shared.Model.JoinRequest
 import com.wheelsofsteel.jukebox.Shared.Model.JoinResponse
 import com.wheelsofsteel.jukebox.Shared.Model.JoinResult
 import com.wheelsofsteel.jukebox.Shared.Model.LibraryPage
+import com.wheelsofsteel.jukebox.Shared.Model.LinkRequest
 import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
 import com.wheelsofsteel.jukebox.Shared.Model.Ordering
 import com.wheelsofsteel.jukebox.Shared.Model.PlayTimeEstimate
@@ -55,6 +56,7 @@ class JukeboxServer(
     private val musicSources: MusicSourceRegistry = MusicSourceRegistry(),
     private val queue: QueueManager = QueueManager(),
     private val library: BrowsableSource? = null,
+    private val youtube: YouTubeLinkResolver? = null,
     private val port: Int = JukeboxConfig.SERVER_PORT,
 ) {
     private var engine: io.ktor.server.engine.EmbeddedServer<*, *>? = null
@@ -62,7 +64,7 @@ class JukeboxServer(
     /** Starts listening on all interfaces without blocking. Throws if the port is taken. */
     fun start() {
         engine = embeddedServer(CIO, port = port, host = "0.0.0.0") {
-            jukeboxModule(sessionManager, musicSources, queue, library, openAsset)
+            jukeboxModule(sessionManager, musicSources, queue, library, youtube, openAsset)
         }.start(wait = false)
     }
 
@@ -79,6 +81,7 @@ fun Application.jukeboxModule(
     musicSources: MusicSourceRegistry = MusicSourceRegistry(),
     queue: QueueManager = QueueManager(),
     library: BrowsableSource? = null,
+    youtube: YouTubeLinkResolver? = null,
     openAsset: (String) -> InputStream?,
 ) {
     val hub = GuestHub()
@@ -134,6 +137,21 @@ fun Application.jukeboxModule(
                 JoinResult.InvalidName -> call.respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_name"))
                 JoinResult.Full -> call.respond(HttpStatusCode.Conflict, ErrorResponse("full"))
             }
+        }
+
+        post("/api/link") {
+            val request = call.receive<LinkRequest>()
+            if (!sessionManager.isValidToken(request.token)) return@post call.respond(HttpStatusCode.Unauthorized, ErrorResponse("bad_token"))
+            val videoId = YouTubeLinkResolver.videoId(request.url) ?: return@post call.respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_link"))
+            if (youtube == null) return@post call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("youtube_unavailable"))
+            val song = try {
+                youtube.resolve(videoId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return@post call.respond(HttpStatusCode.BadGateway, ErrorResponse("youtube_unreachable"))
+            }
+            if (song == null) call.respond(HttpStatusCode.NotFound, ErrorResponse("unavailable_video")) else call.respond(song)
         }
 
         get("/api/library") {

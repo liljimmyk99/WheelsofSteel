@@ -23,3 +23,4 @@ Files live in `app/src/main/assets/guest/` and are served by `JukeboxServer` (se
 - The queue arrives as `{type:"queue"}` pushes; guests never poll. See queue.md.
 - Each row has up and down arrows (`aria-pressed` shows your vote) and the net score. Tapping your current vote again removes it (`voteAfterTap` in `queue.js`). The queue push carries each guest's own vote, so a refresh keeps it.
 - "Browse the tablet's music" shows the library 50 songs at a time ("Show more"); pressing it again closes the list. Browse and search rows are the same `songRow` with an Add button.
+- If the search box holds a web link it is looked up as a YouTube video (`/api/link`) instead of searched (`looksLikeLink` in `queue.js`).

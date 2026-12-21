@@ -12,9 +12,9 @@
 - Songs are identified by their MediaStore id (`local:<id>`). Playing them is M3.
 - Guests: the "Browse the tablet's music" button on the guest page pages through `GET /api/library`; search results include local songs too.
 
-## YouTube
-- `YouTubeMusicSource` calls the Data API with plain `HttpURLConnection` (no new dependency): `search.list` (video, embeddable only, category Music) then one `videos.list` for lengths. Live streams and results without a length are dropped. Titles are un-escaped (`&amp;` etc.). Nothing from YouTube is stored or cached; the app only holds the songs guests queued, in memory, until the session ends.
-- **Key:** `youtube.api.key=...` in `local.properties` (git-ignored) or the `YOUTUBE_API_KEY` env var in CI, read in `app/build.gradle.kts` into `BuildConfig.YOUTUBE_API_KEY`. No key means no YouTube source: local music still works. The host screen does not say so yet.
-- **Quota:** a search costs 100 units and the lookup 1; the default daily quota of 10,000 allows about 99 searches. `QuotaGuard` counts units per day and refuses to go over `JukeboxConfig.YOUTUBE_DAILY_QUOTA`; the registry then flags the search as failed (guests see "Some songs couldn't be searched right now") and local results still show. Queries under 3 characters are not sent. Search-as-you-type from many guests can burn the budget fast; if that happens, ask Google for more quota or change the guest page to search YouTube on Enter.
-- **Offline:** a network error is just a failed source; local search and the queue keep working.
-- Tuning knobs in `JukeboxConfig`: `YOUTUBE_MIN_QUERY`, `YOUTUBE_DAILY_QUOTA`, `YOUTUBE_MUSIC_CATEGORY` (all [Guess]).
+## YouTube (pasted links only)
+- **No YouTube search.** Guests paste a YouTube link into the search box; the guest page sends it to `POST /api/link` and lists the video as a result with an Add button.
+- `YouTubeLinkResolver` (`Shared/Service`) pulls the video id out of watch, youtu.be, shorts, embed and live links (only youtube.com, m., music. and youtu.be hosts; anything else is `invalid_link`), then asks the Data API about that one video (`videos.list`, 1 quota unit) for title, channel and length. Videos that cannot play in the official embedded player, and live streams, are refused (`unavailable_video`). Uses plain `HttpURLConnection`, no new dependency. Nothing from YouTube is stored or cached beyond the in-memory queue of the session.
+- **Key:** `youtube.api.key=...` in `local.properties` (git-ignored) or the `YOUTUBE_API_KEY` env var in CI, read in `app/build.gradle.kts` into `BuildConfig.YOUTUBE_API_KEY`. Without a key `/api/link` answers `youtube_unavailable` and local music still works. The host screen does not say so yet.
+- **Offline:** a network error answers `youtube_unreachable` (502); local search and the queue keep working.
+- `GET /api/search` now searches only the tablet's own files.
