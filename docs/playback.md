@@ -29,3 +29,8 @@ How it follows the rules (SPEC: Music sources, AGENTS: hard rules):
 - The player reports play/pause (with position), end and errors through a small JavaScript bridge into `NowPlayingViewModel`, which updates `PlaybackManager`. A video that cannot be embedded raises an error and is skipped.
 
 Not covered by unit tests (needs a device): rendering, autoplay in the WebView, the 15 s timeout and the offline skip.
+
+## Guests see what plays (`nowplaying` push)
+- `JukeboxServer` sends `NowPlayingUpdate` (`{"type":"nowplaying","song":…|null,"isPlaying":…,"positionMs":…}`) to every guest each time `PlaybackManager.state` changes (song change, pause, resume, seek) and once when a guest connects. The host's notice is never sent.
+- `positionMs` is the position when the message was sent. The guest page (`nowplaying.js`, tested in `app/src/test/guest/nowplaying.test.mjs`) counts on from the moment it arrived while the song is playing, so there is no per-second traffic and no clock sync between phone and tablet.
+- The card sits above the search box in `index.html`; its title is an `aria-live` region and the bar has a label.

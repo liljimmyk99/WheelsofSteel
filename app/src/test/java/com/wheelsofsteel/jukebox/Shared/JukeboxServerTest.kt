@@ -12,6 +12,7 @@ import com.wheelsofsteel.jukebox.Shared.Model.SongSource
 import com.wheelsofsteel.jukebox.Shared.Service.BrowsableSource
 import com.wheelsofsteel.jukebox.Shared.Service.MusicSource
 import com.wheelsofsteel.jukebox.Shared.Service.MusicSourceRegistry
+import com.wheelsofsteel.jukebox.Shared.Service.PlaybackManager
 import com.wheelsofsteel.jukebox.Shared.Service.QueueManager
 import com.wheelsofsteel.jukebox.Shared.Service.YouTubeLinkResolver
 import com.wheelsofsteel.jukebox.Shared.Model.AddSongRequest
@@ -55,9 +56,11 @@ class JukeboxServerTest {
     }
     private val assets = mapOf("guest/index.html" to "<html>hi</html>", "guest/app.css" to "body{}")
 
-    private fun server(block: suspend ApplicationTestBuilder.(HttpClient) -> Unit) = runBlocking {
+    private val playback = PlaybackManager(queue)
+
+    private fun server(withPlayback: Boolean = false, block: suspend ApplicationTestBuilder.(HttpClient) -> Unit) = runBlocking {
         testApplication {
-            application { jukeboxModule(manager, MusicSourceRegistry(listOf(source)), queue, library, youtube) { path -> assets[path]?.byteInputStream() } }
+            application { jukeboxModule(manager, MusicSourceRegistry(listOf(source)), queue, library, youtube, playback.takeIf { withPlayback }) { path -> assets[path]?.byteInputStream() } }
             val client = createClient {
                 install(ContentNegotiation) { json() }
                 install(WebSockets)
@@ -111,6 +114,23 @@ class JukeboxServerTest {
             assertEquals("""{"type":"session","guests":2}""", withTimeout(2000) { (incoming.receive() as Frame.Text).readText() })
             manager.end()
             assertEquals("""{"type":"ended"}""", withTimeout(2000) { (incoming.receive() as Frame.Text).readText() })
+        }
+    }
+
+    @Test fun guestsGetNowPlayingOnConnectAndOnEveryChange() = server(withPlayback = true) { client ->
+        manager.start()
+        val token = client.join("AB3K", "Dev").body<JoinResponse>().token
+        client.webSocket("/ws?token=$token") {
+            suspend fun next() = withTimeout(2000) { (incoming.receive() as Frame.Text).readText() }
+            incoming.receive(); incoming.receive() // session + queue
+            assertTrue(next().contains("\"song\":null"))
+            queue.add(song, "t", "Dev")
+            playback.advance()
+            // Queue pushes are mixed in, so read until the matching now playing frame shows up.
+            suspend fun untilNowPlaying(playing: Boolean) { while (!next().let { it.contains("\"type\":\"nowplaying\"") && it.contains("\"isPlaying\":$playing") }) Unit }
+            untilNowPlaying(true)
+            playback.setPlaying(false)
+            untilNowPlaying(false)
         }
     }
 

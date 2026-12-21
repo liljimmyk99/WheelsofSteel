@@ -31,3 +31,10 @@ import kotlinx.serialization.Serializable
 
 /** Body of `POST /api/link`: a YouTube link a guest pasted. */
 @Serializable data class LinkRequest(val token: String, val url: String)
+
+/**
+ * Pushed to every guest when the song changes or playback pauses/resumes (and once on connect). [song] is null when
+ * nothing plays. [positionMs] is the position when this was sent; the guest page counts on from there while [isPlaying],
+ * so no message is needed every second.
+ */
+@Serializable data class NowPlayingUpdate(val song: Song?, val isPlaying: Boolean, val positionMs: Long, val type: String = "nowplaying")

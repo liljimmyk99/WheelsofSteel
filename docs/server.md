@@ -35,3 +35,6 @@ The 50-guest cap is enforced at join time (`SessionManager`); a socket needs a v
 - If port 8080 is taken the service logs the error and stops; the host screen does not yet show this.
 - The foreground notification uses a system icon as a placeholder; `POST_NOTIFICATIONS` is requested at launch, the server runs even if it is refused.
 - The session lives in memory only; if Android kills the app the session is gone (`START_NOT_STICKY`).
+
+## Now playing push
+`GET /ws` also pushes `{"type":"nowplaying",…}` (see `docs/playback.md`) on connect and on every playback change when the server has a `PlaybackManager`.

@@ -54,4 +54,9 @@ button.secondary { margin-top: 1rem; color: var(--ink); background: transparent;
 .songs .votes button { min-width: 3rem; padding: 0; color: var(--ink); background: transparent; border: 2px solid var(--line); }
 .songs .votes button[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
 .songs li { flex-wrap: wrap; }
+.now { padding: 1rem; margin: 0 0 1rem; border: 2px solid var(--line); border-radius: 0.5rem; }
+.now p { margin: 0; }
+.now-title { font-size: 1.25rem; font-weight: 700; overflow-wrap: anywhere; }
+.now .meta { font-size: 0.875rem; }
+.now progress { display: block; width: 100%; height: 0.75rem; margin: 0.5rem 0 0.25rem; accent-color: var(--accent); }
 [hidden] { display: none; }

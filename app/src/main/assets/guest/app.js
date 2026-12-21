@@ -1,4 +1,5 @@
 import { timeLabel, nextMode, formatDuration, addErrorMessage, voteAfterTap, looksLikeLink, linkErrorMessage } from "./queue.js";
+import { positionNow, progressLabel, nowPlayingTitle } from "./nowplaying.js";
 import { normalizeCode, isValidCode, validateName, joinErrorMessage } from "./form.js";
 
 const $ = (id) => document.getElementById(id);
@@ -47,6 +48,21 @@ async function sendVote(entryId, vote) {
     $("search-note").textContent = "Couldn't send your vote. Check your connection.";
   }
 }
+
+let nowPlaying = null; // last push from the tablet, with the time it arrived
+let receivedAt = 0;
+
+/** Redraws the now playing card; called on every push and every second while a song plays. */
+function renderNowPlaying() {
+  if (!nowPlaying) return;
+  const song = nowPlaying.song;
+  $("now-title").textContent = nowPlayingTitle(nowPlaying);
+  $("now-artist").textContent = song ? song.artist : "";
+  $("now-progress").hidden = !song;
+  if (song) $("now-progress").value = positionNow(nowPlaying, receivedAt, Date.now()) / song.durationMs;
+  $("now-time").textContent = progressLabel(nowPlaying, receivedAt, Date.now());
+}
+setInterval(renderNowPlaying, 1000);
 
 /** Redraws the queue list from the last push. */
 function renderQueue() {
@@ -165,6 +181,10 @@ function connect(token) {
       ended = true;
       sessionStorage.removeItem(SAVED);
       show("ended");
+    } else if (update.type === "nowplaying") {
+      nowPlaying = update;
+      receivedAt = Date.now();
+      renderNowPlaying();
     } else if (update.type === "queue") {
       items = update.items;
       renderQueue();
