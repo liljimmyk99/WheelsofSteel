@@ -151,13 +151,13 @@ private const val PLAYER_ORIGIN = "https://com.wheelsofsteel.jukebox"
 
 /** The official IFrame player API page; [videoId] has already been checked against [VIDEO_ID]. */
 private fun playerPage(videoId: String) = """
-<html><head><style>html,body,#player{margin:0;height:100%;background:#000}</style></head><body><div id="player"></div>
+<!DOCTYPE html><html><head><style>html,body{margin:0;background:#000}iframe{border:0}</style></head><body><div id="player"></div>
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
 var p;
 function onYouTubeIframeAPIReady() {
   p = new YT.Player('player', {
-    width: '100%', height: '100%', videoId: '$videoId',
+    width: window.innerWidth, height: window.innerHeight, videoId: '$videoId',
     playerVars: { autoplay: 1, playsinline: 1, rel: 0, origin: '$PLAYER_ORIGIN' },
     events: {
       onReady: function () { Android.ready(); },
@@ -166,5 +166,6 @@ function onYouTubeIframeAPIReady() {
     }
   });
 }
+window.addEventListener('resize', function () { if (p && p.setSize) p.setSize(window.innerWidth, window.innerHeight); });
 </script></body></html>
 """
