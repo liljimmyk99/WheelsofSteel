@@ -86,6 +86,40 @@ async function addSong(song, button) {
   button.disabled = false;
 }
 
+/** Builds the result row with an Add button; shared by search results and the library list. */
+function songRow(song) {
+  const add = document.createElement("button");
+  add.type = "button";
+  add.textContent = "Add";
+  add.setAttribute("aria-label", `Add ${song.title} by ${song.artist}`);
+  add.onclick = () => addSong(song, add);
+  return row(song, `${song.artist} · ${formatDuration(song.durationMs)}`, add);
+}
+
+let nextOffset = 0;
+
+/** Loads the next page of the tablet's music library under the Browse button. */
+async function browse() {
+  try {
+    const page = await (await fetch(`/api/library?offset=${nextOffset}&token=${token}`)).json();
+    $("library").append(...page.songs.map(songRow));
+    nextOffset = page.next ?? 0;
+    $("more").hidden = page.next == null;
+    $("search-note").textContent = $("library").children.length ? "" : "No songs found on the tablet. The host may need to allow music access.";
+  } catch {
+    $("search-note").textContent = "Couldn't load the library. Check your connection.";
+  }
+}
+$("browse").addEventListener("click", () => {
+  const open = $("library").children.length > 0;
+  $("library").replaceChildren();
+  $("more").hidden = true;
+  nextOffset = 0;
+  $("browse").setAttribute("aria-expanded", String(!open));
+  if (!open) browse();
+});
+$("more").addEventListener("click", browse);
+
 let searchTimer;
 let searchSeq = 0; // ignore a slow response that arrives after a newer search
 
@@ -99,14 +133,7 @@ async function search() {
     const body = await response.json();
     if (seq !== searchSeq) return;
     $("search-note").textContent = body.failed ? "Some songs couldn't be searched right now." : body.songs.length ? "" : "No songs found.";
-    $("results").replaceChildren(...body.songs.map((song) => {
-      const add = document.createElement("button");
-      add.type = "button";
-      add.textContent = "Add";
-      add.setAttribute("aria-label", `Add ${song.title} by ${song.artist}`);
-      add.onclick = () => addSong(song, add);
-      return row(song, `${song.artist} · ${formatDuration(song.durationMs)}`, add);
-    }));
+    $("results").replaceChildren(...body.songs.map(songRow));
   } catch {
     if (seq === searchSeq) $("search-note").textContent = "Search isn't available. Check your connection.";
   }

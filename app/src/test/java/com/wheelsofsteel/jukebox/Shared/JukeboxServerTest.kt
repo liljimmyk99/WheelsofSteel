@@ -4,9 +4,11 @@ import com.wheelsofsteel.jukebox.Shared.Model.ErrorResponse
 import com.wheelsofsteel.jukebox.Shared.Model.JoinRequest
 import com.wheelsofsteel.jukebox.Shared.Model.JoinResponse
 import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
+import com.wheelsofsteel.jukebox.Shared.Model.LibraryPage
 import com.wheelsofsteel.jukebox.Shared.Model.SearchResponse
 import com.wheelsofsteel.jukebox.Shared.Model.Song
 import com.wheelsofsteel.jukebox.Shared.Model.SongSource
+import com.wheelsofsteel.jukebox.Shared.Service.BrowsableSource
 import com.wheelsofsteel.jukebox.Shared.Service.MusicSource
 import com.wheelsofsteel.jukebox.Shared.Service.MusicSourceRegistry
 import com.wheelsofsteel.jukebox.Shared.Service.QueueManager
@@ -43,11 +45,15 @@ class JukeboxServerTest {
     private val song = Song(SongSource.LOCAL, "1", "Hey", "Band", 1000)
     private val source = object : MusicSource { override suspend fun search(query: String) = listOf(song) }
     private val queue = QueueManager()
+    private val library = object : BrowsableSource {
+        override suspend fun search(query: String) = emptyList<Song>()
+        override suspend fun browse(offset: Int, limit: Int) = (offset until minOf(offset + limit, 120)).map { Song(SongSource.LOCAL, "$it", "T$it", "A", 1000) }
+    }
     private val assets = mapOf("guest/index.html" to "<html>hi</html>", "guest/app.css" to "body{}")
 
     private fun server(block: suspend ApplicationTestBuilder.(HttpClient) -> Unit) = runBlocking {
         testApplication {
-            application { jukeboxModule(manager, MusicSourceRegistry(listOf(source)), queue) { path -> assets[path]?.byteInputStream() } }
+            application { jukeboxModule(manager, MusicSourceRegistry(listOf(source)), queue, library) { path -> assets[path]?.byteInputStream() } }
             val client = createClient {
                 install(ContentNegotiation) { json() }
                 install(WebSockets)
@@ -167,5 +173,17 @@ class JukeboxServerTest {
             val after = withTimeout(2000) { (incoming.receive() as Frame.Text).readText() }
             assertTrue(after, after.contains("\"score\":2") && after.contains("\"myVote\":1"))
         }
+    }
+
+    @Test fun libraryPagesNeedATokenAndEndWithNoNextOffset() = server { client ->
+        manager.start()
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/library").status)
+        val token = client.join("AB3K", "Dev").body<JoinResponse>().token
+        val first = client.get("/api/library?token=$token").body<LibraryPage>()
+        assertEquals(JukeboxConfig.LIBRARY_PAGE_SIZE, first.songs.size)
+        assertEquals(JukeboxConfig.LIBRARY_PAGE_SIZE, first.next)
+        val last = client.get("/api/library?token=$token&offset=100").body<LibraryPage>()
+        assertEquals(20, last.songs.size)
+        assertEquals(null, last.next)
     }
 }

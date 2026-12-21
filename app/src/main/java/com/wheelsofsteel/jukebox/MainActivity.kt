@@ -21,9 +21,10 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
-        // The foreground-service notification needs this permission to be visible; the server runs either way.
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
-            .launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        // Notifications make the foreground-service notice visible; music access lets guests browse and search
+        // the tablet's songs. The server runs either way (denied music access just means an empty library).
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+            .launch(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS, android.Manifest.permission.READ_MEDIA_AUDIO))
         val app = application as JukeboxApp
         setContent {
             val hostHomeViewModel = viewModel { HostHomeViewModel(app.sessionManager, app.networkAddressProvider::currentIpv4) }

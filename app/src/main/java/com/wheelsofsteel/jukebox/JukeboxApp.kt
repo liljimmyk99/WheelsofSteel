@@ -3,6 +3,8 @@ package com.wheelsofsteel.jukebox
 import android.app.Application
 import android.content.Intent
 import com.wheelsofsteel.jukebox.Shared.Service.JukeboxForegroundService
+import com.wheelsofsteel.jukebox.Shared.Service.LocalMusicSource
+import com.wheelsofsteel.jukebox.Shared.Service.MediaStoreLibraryReader
 import com.wheelsofsteel.jukebox.Shared.Service.MusicSourceRegistry
 import com.wheelsofsteel.jukebox.Shared.Service.NetworkAddressProvider
 import com.wheelsofsteel.jukebox.Shared.Service.QueueManager
@@ -16,7 +18,8 @@ import kotlinx.coroutines.launch
 class JukeboxApp : Application() {
     val sessionManager = SessionManager()
     val queueManager = QueueManager()
-    val musicSources = MusicSourceRegistry() // local and YouTube sources are added in later PRs
+    val localMusicSource by lazy { LocalMusicSource(MediaStoreLibraryReader(this)) }
+    val musicSources by lazy { MusicSourceRegistry(listOf(localMusicSource)) } // YouTube joins in a later PR
     val networkAddressProvider by lazy { NetworkAddressProvider(this) }
     private val scope = MainScope()
 
