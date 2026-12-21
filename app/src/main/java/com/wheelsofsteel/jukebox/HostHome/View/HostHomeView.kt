@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.SoundEffectOnInteraction
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -67,7 +68,8 @@ fun HostHomeView(viewModel: HostHomeViewModel, queueViewModel: HostQueueViewMode
     KeepScreenOn(state.isHosting)
     // Back from system settings (e.g. after turning on the hotspot): pick up the new address.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (state.needsNetwork) viewModel.refreshNetwork() }
-    JukeboxTheme(settingsViewModel.theme.collectAsStateWithLifecycle().value) {
+    // No click sounds anywhere on the host screen: they would play over the music on the party speaker.
+    JukeboxTheme(settingsViewModel.theme.collectAsStateWithLifecycle().value) { SoundEffectOnInteraction(enabled = false) {
         HostHomeContent(
             state, onStart = viewModel::startJukebox, onEnd = viewModel::endSession,
             nowPlaying = { NowPlayingView(nowPlayingViewModel) },
@@ -75,7 +77,7 @@ fun HostHomeView(viewModel: HostHomeViewModel, queueViewModel: HostQueueViewMode
             guests = { HostGuestsView(guestsViewModel) },
             settings = { HostSettingsView(settingsViewModel) },
         )
-    }
+    } }
 }
 
 /** Width from which the host screen splits into two columns (the Material "expanded" width class). */

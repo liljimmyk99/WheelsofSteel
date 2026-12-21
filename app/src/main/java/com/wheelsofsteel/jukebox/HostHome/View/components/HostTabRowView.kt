@@ -6,7 +6,6 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.SoundEffectOnInteraction
 import androidx.compose.ui.res.stringResource
 import com.wheelsofsteel.jukebox.R
 
@@ -24,13 +23,6 @@ enum class HostTab(val labelRes: Int) {
  */
 @Composable
 fun HostTabRowView(selected: HostTab, onSelect: (HostTab) -> Unit, modifier: Modifier = Modifier) {
-    // Silent tab switches: the system click sound would play over the music on the party speaker.
-    SoundEffectOnInteraction(enabled = false) { TabRow(selected, onSelect, modifier) }
-}
-
-/** The tab row itself; [HostTabRowView] wraps it to turn off click sounds. */
-@Composable
-private fun TabRow(selected: HostTab, onSelect: (HostTab) -> Unit, modifier: Modifier) {
     PrimaryTabRow(
         selectedTabIndex = selected.ordinal,
         modifier = modifier,
