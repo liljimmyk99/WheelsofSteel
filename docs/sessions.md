@@ -30,3 +30,9 @@
 - `setMuted(token, bool)` / `isMuted`: a muted guest stays in the session but gets 403 `muted` on `POST /api/queue` and `/api/vote`.
 - `setRoomLocked(bool)` (switch "Lock the room" in `HostSettingsView`): new joins get 423 `room_locked`; guests already in are untouched. This is separate from the queue lock (#17). A kicked device gets `kicked` even while the room is locked.
 - Mute, kick and lock state lives in `Session`, so a new session starts clean.
+
+## Privacy and retention (issue #28)
+- **Audit:** the manifest asks only for network, foreground service, wake lock, notifications and `READ_MEDIA_AUDIO` (the host's own music). No location, contacts or phone permission. Dependencies are Compose, Media3, Ktor, kotlinx.serialization and ZXing `core`; no analytics, crash-reporting or ads SDK. Guests give a display name only (plus the random per-browser device id, kept in the session only).
+- **Ending a session wipes it:** `Session` (code, guests with their names, tokens and device ids, mutes, kicks) is dropped by `SessionManager.end()`. `JukeboxApp` then calls `PlaybackManager.stop()` (now-playing and skip votes) and `QueueManager.clear()` (queue, votes, order mode, lock); the server also clears the queue and closes guest sockets. The app does this itself so it does not depend on the server still running.
+- **On disk:** only host preferences persist (player background setting and photo in `HostSettings`/`BackgroundImageStore`, plus settings kept in memory). None of it is tied to a session or a guest, so there is nothing to delete after 24 h and no sweep. A killed app loses all session data because it was never written.
+- `RetentionPolicy` (`Shared/Model`) holds the 24 h constant and `isExpired(endedAt)` with an injected clock. It is unused until something session-scoped is persisted; then store the end time and sweep at startup in `JukeboxApp`.
