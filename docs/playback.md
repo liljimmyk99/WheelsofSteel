@@ -16,4 +16,16 @@ Lock-screen controls, Doze survival and the <1 s gap need a device. The Notifica
 - `NowPlayingViewModel` combines `PlaybackManager.state` and the queue with a one-second tick into `NowPlayingState` (title, artist, progress, next 3 songs, host notice). The mapping is the pure `NowPlayingState.from`, unit tested.
 - `NowPlayingView` is shown inside `HostHomeView` above the queue. Components (`NowPlaying/View/components`): `AlbumArtView` (MediaStore thumbnail for local songs, a letter tile otherwise), `ProgressBarView`, `UpNextView`. The room code stays in `HostHomeView` (it is already large at the top of the same screen), so it is not repeated.
 - A skipped-song notice from `PlaybackManager.fail` shows above the player with a Dismiss button.
-- YouTube songs have no video slot yet; the YouTube player (issue #12) fills it.
+
+## YouTube player (`YouTubePlayerView`)
+YouTube songs play in the official IFrame player inside a WebView, shown by `NowPlayingView` in place of the album art. `PlaybackService` ignores them.
+
+How it follows the rules (SPEC: Music sources, AGENTS: hard rules):
+- **On screen, at least 200 x 200 dp (16:9, full width), nothing drawn over it.** Title, progress and the queue are in the column below it.
+- **No background play:** `NowPlayingView` calls `PlaybackManager.pauseIfYouTube()` on `ON_STOP` (host left the app). The screen is kept awake while hosting (`HostHomeView.KeepScreenOn`).
+- **No audio-only, no downloads, no caching:** only the embedded player is used, loaded with `LOAD_NO_CACHE`; navigation away from the player page is blocked.
+- **Offline:** the song is skipped with a notice (`PlaybackManager.fail`) when there is no validated network at start, when the connection is lost, or when the player is not ready after 15 s. Local songs and the queue are unaffected.
+- The video id is checked against the 11-character YouTube format before it is put in the page, because a guest's request supplies it.
+- The player reports play/pause (with position), end and errors through a small JavaScript bridge into `NowPlayingViewModel`, which updates `PlaybackManager`. A video that cannot be embedded raises an error and is skipped.
+
+Not covered by unit tests (needs a device): rendering, autoplay in the WebView, the 15 s timeout and the offline skip.

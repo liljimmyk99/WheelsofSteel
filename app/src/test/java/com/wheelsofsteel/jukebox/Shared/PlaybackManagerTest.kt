@@ -76,4 +76,15 @@ class PlaybackManagerTest {
         add("1", 10_000); add("2", 20_000)
         assertEquals(listOf(7_000L, 17_000L), PlayTimeEstimate.startsInMs(queue.entries, currentRemainingMs = 7_000))
     }
+
+    @Test fun leavingTheAppPausesYouTubeButNotLocalSongs() {
+        add("1")
+        queue.add(Song(SongSource.YOUTUBE, "abcdefghijk", "Video", "Ch", 5_000), "tok", "Dev")
+        playback.advance()
+        playback.pauseIfYouTube()
+        assertTrue(playback.state.value.isPlaying) // local keeps playing
+        playback.advance()
+        playback.pauseIfYouTube()
+        assertFalse(playback.state.value.isPlaying)
+    }
 }

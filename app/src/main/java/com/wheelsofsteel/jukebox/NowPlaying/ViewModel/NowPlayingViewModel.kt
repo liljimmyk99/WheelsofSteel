@@ -26,6 +26,23 @@ class NowPlayingViewModel(
         NowPlayingState.from(playing, queue, now())
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), NowPlayingState())
 
+    /** The YouTube player says it is playing or paused at [positionMs]; keeps the manager in step. */
+    fun youTubeState(playing: Boolean, positionMs: Long) {
+        playbackManager.reportProgress(positionMs)
+        playbackManager.setPlaying(playing)
+    }
+
+    /** The YouTube video finished: play the next song. */
+    fun youTubeEnded() {
+        playbackManager.advance()
+    }
+
+    /** The YouTube video cannot play: skip it and show [notice] to the host. */
+    fun youTubeFailed(notice: String) = playbackManager.fail(notice)
+
+    /** The host left the app: pause YouTube (it may not play in the background). */
+    fun appStopped() = playbackManager.pauseIfYouTube()
+
     /** The host has read the notice. */
     fun dismissNotice() = playbackManager.clearNotice()
 }

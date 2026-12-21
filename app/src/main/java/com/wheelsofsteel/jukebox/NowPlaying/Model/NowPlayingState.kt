@@ -13,6 +13,7 @@ data class UpNextItem(val id: String, val title: String, val artist: String)
  * [notice] is a message for the host (e.g. a song was skipped).
  */
 data class NowPlayingState(
+    val entryId: String = "",
     val title: String? = null,
     val artist: String = "",
     val source: SongSource? = null,
@@ -35,7 +36,7 @@ data class NowPlayingState(
             val upNext = Ordering.order(queue).take(UP_NEXT_COUNT).map { UpNextItem(it.id, it.song.title, it.song.artist) }
             val song = playing.entry?.song ?: return NowPlayingState(upNext = upNext, notice = playing.notice)
             return NowPlayingState(
-                title = song.title, artist = song.artist, source = song.source, sourceId = song.sourceId,
+                entryId = playing.entry.id, title = song.title, artist = song.artist, source = song.source, sourceId = song.sourceId,
                 positionMs = playing.positionAt(now), durationMs = song.durationMs, isPlaying = playing.isPlaying,
                 upNext = upNext, notice = playing.notice,
             )
