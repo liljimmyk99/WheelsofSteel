@@ -1,6 +1,9 @@
 package com.wheelsofsteel.jukebox.HostHome.View
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
@@ -23,6 +26,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,6 +44,7 @@ import com.wheelsofsteel.jukebox.HostHome.View.components.HostTabRowView
 import com.wheelsofsteel.jukebox.HostHome.View.components.JoinAddressView
 import com.wheelsofsteel.jukebox.HostHome.View.components.NetworkGuidanceCard
 import com.wheelsofsteel.jukebox.HostHome.View.components.QrCodeView
+import com.wheelsofsteel.jukebox.HostHome.View.components.QrZoomDialog
 import com.wheelsofsteel.jukebox.HostHome.View.components.RoomCodeView
 import com.wheelsofsteel.jukebox.HostHome.ViewModel.HostHomeViewModel
 import com.wheelsofsteel.jukebox.HostGuests.View.HostGuestsView
@@ -114,13 +119,15 @@ fun HostHomeContent(
                             var selected by rememberSaveable { mutableStateOf(HostTab.Join) }
                             // The tab row stays put; only the selected tab's content scrolls, each from its own top.
                             HostTabRowView(selected, onSelect = { selected = it })
+                            // Join fits the height instead of scrolling (its QR shrinks to the space left), so no scroll there.
+                            val scroll = if (selected == HostTab.Join) Modifier else Modifier.verticalScroll(key(selected) { rememberScrollState() })
                             Column(
-                                Modifier.weight(1f).fillMaxWidth().verticalScroll(key(selected) { rememberScrollState() }),
+                                Modifier.weight(1f).fillMaxWidth().then(scroll),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(24.dp),
                             ) {
                                 when (selected) {
-                                    HostTab.Join -> JoinSection(state)
+                                    HostTab.Join -> JoinSection(state, fitHeight = true)
                                     HostTab.Queue -> queue()
                                     HostTab.Guests -> guests()
                                     HostTab.Settings -> {
@@ -150,13 +157,28 @@ fun HostHomeContent(
     }
 }
 
-/** Room code, QR code and join address (or the no-network card), and how many guests joined. */
+/**
+ * Room code, QR code and join address (or the no-network card), and how many guests joined.
+ * With [fitHeight] (a bounded, non-scrolling parent) the QR shrinks to the height left so nothing scrolls.
+ * Tapping the QR opens it full screen.
+ */
 @Composable
-private fun JoinSection(state: HostHomeState) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
+private fun JoinSection(state: HostHomeState, fitHeight: Boolean = false) {
+    var qrZoomed by remember { mutableStateOf(false) }
+    Column(
+        if (fitHeight) Modifier.fillMaxHeight() else Modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
         RoomCodeView(state.roomCode.orEmpty())
         if (state.joinUrl != null && state.joinAddress != null) {
-            QrCodeView(state.joinUrl, stringResource(R.string.qr_description, state.roomCode.orEmpty()))
+            val description = stringResource(R.string.qr_description, state.roomCode.orEmpty())
+            val fit = if (fitHeight) Modifier.weight(1f, fill = false).sizeIn(maxWidth = 240.dp, maxHeight = 240.dp).aspectRatio(1f) else Modifier
+            QrCodeView(
+                state.joinUrl, description,
+                fit.clickable(onClickLabel = stringResource(R.string.qr_enlarge)) { qrZoomed = true },
+            )
+            if (qrZoomed) QrZoomDialog(state.joinUrl, description, onDismiss = { qrZoomed = false })
             JoinAddressView(state.joinAddress)
         } else {
             NetworkGuidanceCard()
