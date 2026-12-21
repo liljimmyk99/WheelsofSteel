@@ -9,4 +9,6 @@ The host picks one of six themes (Modern, Retro 1950s, Neon arcade, Vinyl lounge
 
 ## Adding or changing a theme
 - Keep `ThemeId.wireId` equal to the `data-theme` name in `app.css` and the list in `theme.js`.
+- Fonts are open-licence (OFL) files in `assets/guest/fonts`, used by both sides: the guest CSS `@font-face` and the tablet (`familyOf` in `JukeboxTheme.kt` reads them from assets), so there is one copy and no internet is needed.
+- Decoration: Retro draws a checkerboard band on the top edge (tablet `themeTrim()` in `Shared/View/ThemeTrim.kt`, guest `body::before`). It takes no layout space and sits above the content, never over the player.
 - Themes with no look of their own yet fall back to Modern (tablet: `colorsFor` in `JukeboxTheme.kt`; guest: the `:root` variables).
