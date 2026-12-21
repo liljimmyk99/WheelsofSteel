@@ -32,24 +32,27 @@ import com.wheelsofsteel.jukebox.HostHome.View.components.RoomCodeView
 import com.wheelsofsteel.jukebox.HostHome.ViewModel.HostHomeViewModel
 import com.wheelsofsteel.jukebox.HostQueue.View.HostQueueView
 import com.wheelsofsteel.jukebox.HostQueue.ViewModel.HostQueueViewModel
+import com.wheelsofsteel.jukebox.NowPlaying.View.NowPlayingView
+import com.wheelsofsteel.jukebox.NowPlaying.ViewModel.NowPlayingViewModel
 import com.wheelsofsteel.jukebox.R
 import com.wheelsofsteel.jukebox.Shared.View.JukeboxTheme
 
 /** Host landing screen: wires [HostHomeViewModel] state into the stateless [HostHomeContent]. */
 @Composable
-fun HostHomeView(viewModel: HostHomeViewModel, queueViewModel: HostQueueViewModel) {
+fun HostHomeView(viewModel: HostHomeViewModel, queueViewModel: HostQueueViewModel, nowPlayingViewModel: NowPlayingViewModel) {
     val state = viewModel.state.collectAsStateWithLifecycle().value
     KeepScreenOn(state.isHosting)
     // Back from system settings (e.g. after turning on the hotspot): pick up the new address.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (state.needsNetwork) viewModel.refreshNetwork() }
     JukeboxTheme {
         HostHomeContent(state, onStart = viewModel::startJukebox, onEnd = viewModel::endSession) {
+            NowPlayingView(nowPlayingViewModel)
             HostQueueView(queueViewModel)
         }
     }
 }
 
-/** Stateless layout: state goes down, button taps go up. [queue] is the host queue section, shown while hosting. */
+/** Stateless layout: state goes down, button taps go up. [queue] is the now playing and queue sections, shown while hosting. */
 @Composable
 fun HostHomeContent(state: HostHomeState, onStart: () -> Unit, onEnd: () -> Unit, queue: @Composable () -> Unit = {}) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
