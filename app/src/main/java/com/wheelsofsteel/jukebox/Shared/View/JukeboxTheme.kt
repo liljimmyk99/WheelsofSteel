@@ -3,6 +3,7 @@ package com.wheelsofsteel.jukebox.Shared.View
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -20,8 +21,8 @@ import com.wheelsofsteel.jukebox.Shared.Model.ThemeId
 /** The theme in use, so decoration (like [themeTrim]) can react without every screen passing it down. */
 val LocalThemeId = compositionLocalOf { ThemeId.DEFAULT }
 
-/** Colors and font files of one theme. [display] styles headings, [body] everything else; fonts live in `assets/guest/fonts` so the guest page shares them. */
-private class ThemeLook(val colors: ColorScheme, val display: String, val body: String)
+/** Colors and font files of one theme. [display] styles headings, [body] (bold: [bodyBold]) everything else; fonts live in `assets/guest/fonts` so the guest page shares them. */
+private class ThemeLook(val colors: ColorScheme, val display: String, val body: String, val bodyBold: String = body)
 
 private val ModernLook = ThemeLook(
     lightColorScheme(
@@ -42,19 +43,61 @@ private val RetroLook = ThemeLook(
     display = "lobster.ttf", body = "oswald.ttf",
 )
 
-/** The look of each theme. Themes without their own look yet fall back to Modern (see M5 issue #24). */
+private val NeonLook = ThemeLook(
+    darkColorScheme(
+        primary = Color(0xFF00E5FF), onPrimary = Color(0xFF001018), // glowing cyan
+        secondary = Color(0xFFFF3DAD), onSecondary = Color(0xFF1A0010), // hot pink
+        background = Color(0xFF0B1026), onBackground = Color(0xFFE8F7FF),
+        surface = Color(0xFF0B1026), onSurface = Color(0xFFE8F7FF), outline = Color(0xFF00E5FF),
+    ),
+    display = "orbitron.ttf", body = "orbitron.ttf",
+)
+
+private val VinylLook = ThemeLook(
+    darkColorScheme(
+        primary = Color(0xFFC9A24B), onPrimary = Color(0xFF1A1405), // brass
+        background = Color(0xFF0F1B3D), onBackground = Color(0xFFF3EBDD), // midnight navy
+        surface = Color(0xFF0F1B3D), onSurface = Color(0xFFF3EBDD), outline = Color(0xFFC9A24B),
+    ),
+    display = "dm-serif-display.ttf", body = "dm-sans.ttf",
+)
+
+private val CassetteLook = ThemeLook(
+    lightColorScheme(
+        primary = Color(0xFFF2C230), onPrimary = Color(0xFF25272B), // tape-label yellow
+        background = Color(0xFFF2EEE3), onBackground = Color(0xFF25272B), // paper and charcoal
+        surface = Color(0xFFF2EEE3), onSurface = Color(0xFF25272B), outline = Color(0xFF25272B),
+    ),
+    display = "permanent-marker.ttf", body = "space-mono.ttf", bodyBold = "space-mono-bold.ttf",
+)
+
+private val TikiLook = ThemeLook(
+    lightColorScheme(
+        primary = Color(0xFFC2461A), onPrimary = Color.White, // warm orange
+        secondary = Color(0xFF0F6E6E), onSecondary = Color.White, // deep teal
+        background = Color(0xFFFBF1DC), onBackground = Color(0xFF0E3B3F),
+        surface = Color(0xFFFBF1DC), onSurface = Color(0xFF0E3B3F), outline = Color(0xFF0E3B3F),
+    ),
+    display = "lilita-one.ttf", body = "nunito.ttf",
+)
+
+/** The look of each theme. */
 private fun lookFor(theme: ThemeId) = when (theme) {
+    ThemeId.MODERN -> ModernLook
     ThemeId.RETRO -> RetroLook
-    else -> ModernLook
+    ThemeId.NEON -> NeonLook
+    ThemeId.VINYL -> VinylLook
+    ThemeId.CASSETTE -> CassetteLook
+    ThemeId.TIKI -> TikiLook
 }
 
-/** Regular and bold weights of the font file [path] in assets (variable fonts get the matching weight axis). */
+/** Regular and bold weights from assets: [path] and [boldPath] (variable fonts use one file and get the matching weight axis). */
 @Composable
-private fun familyOf(path: String): FontFamily {
+private fun familyOf(path: String, boldPath: String = path): FontFamily {
     val assets = LocalContext.current.assets
-    return remember(path) {
-        FontFamily(listOf(400, 700).map { w ->
-            Font("guest/fonts/$path", assets, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+    return remember(path, boldPath) {
+        FontFamily(listOf(400 to path, 700 to boldPath).map { (w, file) ->
+            Font("guest/fonts/$file", assets, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
         })
     }
 }
@@ -76,7 +119,7 @@ private fun typographyOf(display: FontFamily, body: FontFamily): Typography {
 @Composable
 fun JukeboxTheme(theme: ThemeId = ThemeId.DEFAULT, content: @Composable () -> Unit) {
     val look = lookFor(theme)
-    MaterialTheme(colorScheme = look.colors, typography = typographyOf(familyOf(look.display), familyOf(look.body))) {
+    MaterialTheme(colorScheme = look.colors, typography = typographyOf(familyOf(look.display), familyOf(look.body, look.bodyBold))) {
         CompositionLocalProvider(LocalThemeId provides theme, content = content)
     }
 }
