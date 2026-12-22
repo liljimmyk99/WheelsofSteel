@@ -56,4 +56,12 @@ export RELEASE_STORE_FILE="$RUNNER_TEMP/release.jks"
 
 Verified (unsigned, no secrets): `assembleRelease bundleRelease` succeed; the release APK contains `assets/guest/*` and is not debuggable; R8 mapping keeps the `Bridge` `@JavascriptInterface` method names; no API key string is in git; `assembleDebug test lint` pass.
 
-Not verified: a signed build (no keystore was created); installing or running the minified APK on a device or emulator (so R8 effects on Ktor, serialization, Media3 and the WebView bridge at runtime are untested, run a full smoke test of join, queue, local and YouTube playback before shipping); Play Console upload.
+Verified for 1.0.0 on an emulator (Small_Tablet, Android 16), with the minified APK signed by the debug key: join, search, queue, vote, WebSocket updates, local playback, skip, YouTube lookup and YouTube playback.
+
+Not verified: a build signed with a real release key (no keystore was created); a real tablet; Play Console upload.
+
+## Publishing on GitHub
+
+The version is `versionName` and `versionCode` in `app/build.gradle.kts`; raise `versionCode` for every build people install. After the bump is merged to `master`, tag it `v<versionName>` as a GitHub release.
+
+The repo is public and an APK built with a YouTube key contains that key in readable form. Do not attach one unless the key is restricted to this app in Google Cloud.
