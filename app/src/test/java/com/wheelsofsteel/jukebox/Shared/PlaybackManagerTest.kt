@@ -1,5 +1,6 @@
 package com.wheelsofsteel.jukebox.Shared
 
+import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
 import com.wheelsofsteel.jukebox.Shared.Model.PlayTimeEstimate
 import com.wheelsofsteel.jukebox.Shared.Model.Song
 import com.wheelsofsteel.jukebox.Shared.Model.SongSource
@@ -122,9 +123,54 @@ class PlaybackManagerTest {
         manager.advance()
         manager.autoplayIfIdle(FakeAutoplay(Song(SongSource.LOCAL, "x", "X", "A", 1)))
         assertEquals("1", manager.state.value.entry?.song?.sourceId) // already playing
-        manager.advance()
-        manager.autoplayIfIdle(FakeAutoplay(song = null))
-        assertNull(manager.state.value.entry) // empty library
+        val noLibrary = PlaybackManager(QueueManager(), settings, now = { clock })
+        noLibrary.autoplayIfIdle(FakeAutoplay(song = null))
+        assertNull(noLibrary.state.value.entry) // empty library
+    }
+
+    @Test fun autoplayFollowsASongWithoutGoingIdleInBetween() = runBlocking {
+        add("1")
+        val first = playback.advance()!!
+        playback.autoplayIfIdle(FakeAutoplay()) // the service calls this on every change, so also while a song plays
+        assertEquals("1", playback.state.value.entry?.song?.sourceId)
+        playback.songEnded(first.id)
+        assertEquals("Auto", playback.state.value.entry?.song?.title)
+        assertTrue(playback.state.value.entry!!.isAutoplay)
+    }
+
+    @Test fun aSongPickedAheadGivesWayToTheQueueTheSwitchAndTheExplicitFilter() = runBlocking {
+        val settings = HostSettings()
+        val queue = QueueManager(settings = settings)
+        val manager = PlaybackManager(queue, settings, now = { clock })
+        val explicit = FakeAutoplay(Song(SongSource.LOCAL, "e", "E (Explicit)", "A", 1_000))
+        manager.autoplayIfIdle(explicit)
+        manager.autoplayIfIdle(explicit)
+        queue.add(Song(SongSource.LOCAL, "1", "T1", "A", 1_000), "tok", "Dev")
+        assertEquals("1", manager.skip()?.song?.sourceId) // a guest's song goes first
+        settings.setAutoplayEnabled(false)
+        assertNull(manager.skip())
+        settings.setAutoplayEnabled(true)
+        manager.autoplayIfIdle(explicit)
+        manager.autoplayIfIdle(explicit)
+        settings.setExplicitFilterEnabled(true)
+        assertNull(manager.skip())
+    }
+
+    @Test fun autoplayStopsAfterRepeatedFailuresUntilASongIsQueued() = runBlocking {
+        val source = FakeAutoplay()
+        playback.autoplayIfIdle(source)
+        repeat(JukeboxConfig.AUTOPLAY_MAX_FAILURES) {
+            playback.autoplayIfIdle(source)
+            playback.fail(playback.state.value.entry!!.id, "failed $it")
+            assertEquals("failed $it", playback.state.value.notice) // the next song must not wipe the reason
+        }
+        playback.autoplayIfIdle(source)
+        assertNull(playback.state.value.entry)
+        assertEquals("failed ${JukeboxConfig.AUTOPLAY_MAX_FAILURES - 1}", playback.state.value.notice)
+        add("1")
+        playback.startIfIdle()
+        playback.skip()
+        assertEquals("Auto", playback.state.value.entry?.song?.title)
     }
 
     @Test fun autoplaySkipsSongsBlockedAfterThePoolWasFilled() = runBlocking {
