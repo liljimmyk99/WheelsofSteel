@@ -57,6 +57,7 @@ class PlaybackService : MediaSessionService() {
         val autoplay = ShuffleLibraryAutoplay(app.localMusicSource, allowed = { !app.queueManager.blocks(it) })
         scope.launch { app.queueManager.state.collect { manager.startIfIdle(); syncPlayer() } } // also reloads the preloaded next song
         // Queue ran out (or the session just started with nothing queued): fill the silence from the library.
+        // Also runs while a song plays, to pick the next autoplay song ahead so the screen never drops to "nothing playing" in between.
         scope.launch { combine(manager.state, app.queueManager.state, app.hostSettings.autoplayEnabled) { _, _, _ -> }.collectLatest { manager.autoplayIfIdle(autoplay) } }
         scope.launch { manager.state.collect { syncPlayer() } }
     }

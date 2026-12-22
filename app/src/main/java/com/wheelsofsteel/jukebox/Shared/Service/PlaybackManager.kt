@@ -1,8 +1,10 @@
 package com.wheelsofsteel.jukebox.Shared.Service
 
+import com.wheelsofsteel.jukebox.Shared.Model.JukeboxConfig
 import com.wheelsofsteel.jukebox.Shared.Model.NowPlaying
 import com.wheelsofsteel.jukebox.Shared.Model.QueueEntry
 import com.wheelsofsteel.jukebox.Shared.Model.SkipVote
+import com.wheelsofsteel.jukebox.Shared.Model.Song
 import com.wheelsofsteel.jukebox.Shared.Model.SongSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +29,12 @@ class PlaybackManager(
     /** Tokens of the guests who voted to skip the current song; emptied on every song change. */
     val skipVoters: StateFlow<Set<String>> = mutableSkipVoters
 
+    /** The song autoplay picked ahead of time, so an empty queue moves straight on to it instead of going idle in between. */
+    private var nextAutoplay: Song? = null
+
+    /** Songs in a row that could not play; at [JukeboxConfig.AUTOPLAY_MAX_FAILURES] autoplay stops picking more. */
+    private var failuresInARow = 0
+
     /** Publishes [next] as the current state; a new song starts with no skip votes. */
     private fun replace(next: NowPlaying) {
         mutableSkipVoters.value = emptySet()
@@ -47,10 +55,19 @@ class PlaybackManager(
         return SkipVoteResult.SKIPPED
     }
 
-    /** Starts the next queued song (this is also "skip" and "the song ended"). Returns it, or null if the queue is empty and playback goes idle. */
+    /**
+     * Starts the next queued song, or autoplay's pick if the queue is empty (this is also "skip" and "the song ended").
+     * Returns it, or null if there is neither and playback goes idle.
+     */
     @Synchronized
     fun advance(): QueueEntry? {
-        val next = queue.popNext()
+        failuresInARow = 0
+        return startNext()
+    }
+
+    /** [advance] without forgetting earlier failures, so [fail] can count them. */
+    private fun startNext(): QueueEntry? {
+        val next = queue.popNext() ?: takeAutoplay()
         replace(NowPlaying(entry = next, isPlaying = next != null, updatedAt = now()))
         return next
     }
@@ -65,20 +82,27 @@ class PlaybackManager(
     }
 
     /**
-     * Queue empty and nothing playing: asks [source] for a song and plays it, if the host has autoplay on.
-     * Checks again after the (suspending) lookup, because a guest may have queued a song meanwhile.
+     * Has [source] pick the next autoplay song if none is waiting, and plays it if the queue is empty and nothing plays.
+     * Called on every change, so the pick is normally ready before the current song ends. Does nothing while autoplay is off.
+     * Whether to play is decided after the (suspending) lookup, because a guest may have queued a song meanwhile.
      */
     suspend fun autoplayIfIdle(source: AutoplaySource) {
         if (!canAutoplay()) return
-        val song = source.next() ?: return
+        if (nextAutoplay == null) nextAutoplay = source.next() ?: return
         synchronized(this) {
-            if (!canAutoplay()) return
-            val entry = QueueEntry(QueueEntry.AUTOPLAY_ID_PREFIX + now(), song, QueueEntry.AUTOPLAY_NAME, now())
-            replace(NowPlaying(entry = entry, isPlaying = true, updatedAt = now()))
+            if (canAutoplay() && mutableState.value.entry == null && queue.peekNext() == null) startNext()
         }
     }
 
-    private fun canAutoplay() = settings.autoplayEnabled.value && mutableState.value.entry == null && queue.peekNext() == null
+    /** Autoplay is on and has not just failed several times in a row. */
+    private fun canAutoplay() = settings.autoplayEnabled.value && failuresInARow < JukeboxConfig.AUTOPLAY_MAX_FAILURES
+
+    /** Hands over the waiting autoplay pick as an entry, or null; checks the explicit filter again, it may have been turned on since. */
+    private fun takeAutoplay(): QueueEntry? {
+        if (!canAutoplay()) return null
+        val song = nextAutoplay.also { nextAutoplay = null }?.takeUnless { queue.blocks(it) } ?: return null
+        return QueueEntry(QueueEntry.AUTOPLAY_ID_PREFIX + now(), song, QueueEntry.AUTOPLAY_NAME, now())
+    }
 
     /** The song that will play after the current one, so a player can load it ahead of time. */
     fun peekNext(): QueueEntry? = queue.peekNext()
@@ -106,7 +130,8 @@ class PlaybackManager(
     @Synchronized
     fun fail(entryId: String, notice: String) {
         if (mutableState.value.entry?.id != entryId) return
-        advance()
+        failuresInARow++
+        startNext()
         mutableState.value = mutableState.value.copy(notice = notice)
     }
 
@@ -147,6 +172,8 @@ class PlaybackManager(
     /** Goes idle (the session ended). */
     @Synchronized
     fun stop() {
+        nextAutoplay = null
+        failuresInARow = 0
         replace(NowPlaying())
     }
 }
