@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Jukebox</string>
+    <string name="app_name">Wheels of Steel</string>
     <string name="host_home_title">Jukebox</string>
     <string name="start_jukebox">Start jukebox</string>
     <string name="end_session">End session</string>
